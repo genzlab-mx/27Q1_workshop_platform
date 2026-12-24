@@ -1,0 +1,261 @@
+/* 별자리 탐정 — 게임이 떠 있는 동안에만 휴대폰과 발표 화면이 검정·골드로 바뀝니다(.zodiac-on).
+   관리 탭은 플랫폼 디자인을 그대로 씁니다. */
+
+.zodiac-on {
+  --on-bg: #fff; --glass: rgba(255, 255, 255, 0.06); --glass-border: rgba(255, 255, 255, 0.12); --logo: brightness(0) invert(1); --soft: rgba(255, 255, 255, 0.1);
+  --gold: #D4AF37; --gold-text: #E8C766; --dim: rgba(255, 255, 255, 0.62);
+}
+.zodiac-on body, .zodiac-on .bg { background: #000; }
+.zodiac-on .bg i, .zodiac-on .bg::after { display: none; }
+.zodiac-on .bg { background: radial-gradient(circle at 50% 0%, #1d1705 0%, #000 60%); }
+.zodiac-on .join .user { color: #fff; }
+.zodiac-on .join .notice { background: rgba(255, 255, 255, 0.12); }
+.zodiac-on .toast { background: var(--gold); color: #000; }
+.zodiac-on .dlg { background: rgba(0, 0, 0, 0.7); }
+.zodiac-on .dlg-box { background: #17140a; color: #fff; border: 1px solid rgba(212, 175, 55, 0.4); }
+.zodiac-on .dlg-row button { color: #fff; background: rgba(255, 255, 255, 0.14); min-height: 48px; }
+.zodiac-on .dlg-row .dlg-yes { background: var(--gold); color: #000; }
+
+.m-zodiac { color: #fff; }
+.m-zodiac button { font-family: inherit; }
+.m-zodiac .lines { white-space: pre-line; }
+
+/* 황금 열쇠 구멍 */
+.m-zodiac .zk { width: 76px; height: 76px; border-radius: 50%; background: radial-gradient(circle at 35% 28%, #f5dd8c, #D4AF37 45%, #8a6d15); display: grid; place-items: center; box-shadow: 0 0 40px rgba(212, 175, 55, 0.35); flex: none; }
+.m-zodiac .zk i { width: 20px; height: 20px; border-radius: 50%; background: #000; position: relative; margin-top: -14px; }
+.m-zodiac .zk i::after { content: ""; position: absolute; left: 50%; top: 14px; transform: translateX(-50%); border: 9px solid transparent; border-top: 0; border-bottom: 24px solid #000; }
+
+/* ───────────── 휴대폰 ───────────── */
+.join .m-zodiac { padding-bottom: 8px; }
+.m-zodiac .zc { padding: 26px 20px; border-radius: 24px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12); display: flex; flex-direction: column; align-items: center; gap: 16px; text-align: center; }
+.m-zodiac .z-title { font-size: 26px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.3; white-space: pre-line; word-break: keep-all; overflow-wrap: anywhere; }
+.m-zodiac .z-sub { font-size: 16px; line-height: 1.55; color: var(--dim); word-break: keep-all; overflow-wrap: anywhere; }
+.m-zodiac .z-sub.center { text-align: center; }
+.m-zodiac .z-test { padding: 10px 14px; border-radius: 14px; border: 1px dashed var(--gold); color: var(--gold-text); font-size: 14px; font-weight: 600; text-align: center; }
+.m-zodiac .z-round { text-align: center; font-size: 17px; font-weight: 700; color: var(--gold-text); }
+.m-zodiac .z-gold { width: 100%; min-height: 58px; border: none; border-radius: 29px; background: var(--gold); color: #000; font-size: 18px; font-weight: 800; }
+.m-zodiac .z-gold:disabled { opacity: 0.45; }
+.m-zodiac .z-line { width: 100%; min-height: 52px; padding: 8px 16px; border-radius: 26px; border: 1.5px solid var(--gold); background: rgba(212, 175, 55, 0.08); color: var(--gold-text); font-size: 17px; font-weight: 700; }
+.join .m-zodiac .linklike { color: #fff; min-height: 48px; font-size: 15px; }
+.m-zodiac .z-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; }
+.m-zodiac .z-pick { display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: var(--dim); text-align: left; min-width: 0; }
+.m-zodiac .z-pick select { height: 60px; width: 100%; padding: 0 14px; border-radius: 16px; border: 1px solid rgba(255, 255, 255, 0.24); background: #1b1b1b; color: #fff; font-size: 20px; font-weight: 700; }
+.m-zodiac .z-timer { display: flex; align-items: center; gap: 12px; font-size: 16px; font-weight: 700; color: var(--gold-text); }
+.m-zodiac .z-timer b { margin-left: auto; font-size: 38px; font-weight: 800; color: #fff; font-variant-numeric: tabular-nums; line-height: 1; }
+.m-zodiac .z-timer em { font-style: normal; font-size: 13px; }
+.m-zodiac .soon { color: #FF8A75 !important; text-decoration: underline; text-underline-offset: 6px; }
+.m-zodiac .z-q { font-size: 22px; font-weight: 800; line-height: 1.4; letter-spacing: -0.02em; word-break: keep-all; }
+.m-zodiac .z-card-tag { display: flex; flex-direction: column; gap: 4px; padding: 12px 16px; border-radius: 16px; background: rgba(212, 175, 55, 0.12); font-size: 14px; line-height: 1.45; word-break: keep-all; }
+.m-zodiac .z-card-tag b { color: var(--gold-text); font-size: 15px; }
+.m-zodiac .z-who { font-size: 18px; }
+.m-zodiac .z-who b { color: var(--gold-text); font-weight: 800; }
+.m-zodiac .z-state { padding: 10px 18px; border-radius: 22px; background: rgba(255, 255, 255, 0.1); font-size: 15px; font-weight: 700; }
+.m-zodiac .z-state.on { background: rgba(212, 175, 55, 0.2); color: var(--gold-text); }
+.m-zodiac .z-ox { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; }
+.m-zodiac .z-ox button { height: 112px; border-radius: 24px; border: 2px solid rgba(255, 255, 255, 0.24); background: rgba(255, 255, 255, 0.04); color: #fff; font-size: 64px; font-weight: 800; line-height: 1; }
+.m-zodiac .z-chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; }
+.m-zodiac .z-chip { min-height: 66px; padding: 6px 2px; border-radius: 33px; border: 2px solid rgba(255, 255, 255, 0.24); background: none; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.m-zodiac .z-chip b { font-size: 18px; font-weight: 800; }
+.m-zodiac .z-chip span { font-size: 12px; white-space: nowrap; opacity: 0.85; }
+.m-zodiac .z-chip:disabled:not([aria-pressed="true"]) { opacity: 0.38; }
+.m-zodiac .z-ox button[aria-pressed="true"], .m-zodiac .z-chip[aria-pressed="true"], .m-zodiac .z-signs button[aria-pressed="true"] { background: var(--gold); border-color: var(--gold); color: #000; }
+.m-zodiac .z-emoji { font-size: 64px; line-height: 1.1; }
+.m-zodiac .z-big { font-size: 58px; font-weight: 800; letter-spacing: -0.04em; color: var(--gold-text); line-height: 1.1; }
+.m-zodiac .z-big.minus { color: #FF8A75; }
+.m-zodiac .z-sign { font-size: 92px; line-height: 1; color: var(--gold-text); }
+.m-zodiac .z-rules { list-style: none; margin: 0; padding: 0; width: 100%; display: flex; flex-direction: column; gap: 10px; text-align: left; font-size: 17px; font-weight: 600; line-height: 1.4; }
+.m-zodiac .z-rules li { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; background: rgba(255, 255, 255, 0.05); word-break: keep-all; }
+.m-zodiac .z-rules b { flex: none; padding: 4px 10px; border-radius: 12px; background: #FF8A75; color: #000; font-size: 13px; }
+.m-zodiac .z-rules .ok b { background: var(--gold); }
+.m-zodiac .z-hint { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; border-radius: 18px; border: 1px solid var(--gold); font-size: 15px; }
+.m-zodiac .z-hint b { font-size: 26px; color: var(--gold-text); white-space: nowrap; }
+.m-zodiac .z-kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
+.m-zodiac .z-kinds button { min-height: 54px; padding: 6px 8px; border-radius: 16px; border: 1px solid rgba(255, 255, 255, 0.2); background: rgba(255, 255, 255, 0.06); color: #fff; font-size: 14px; font-weight: 600; word-break: keep-all; }
+.m-zodiac .z-mates { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.m-zodiac .z-mates button { min-height: 56px; padding: 8px 18px; border-radius: 18px; border: 1px solid rgba(255, 255, 255, 0.2); background: rgba(255, 255, 255, 0.05); color: #fff; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 17px; }
+.m-zodiac .z-mates b { overflow-wrap: anywhere; text-align: left; }
+.m-zodiac .z-mates span { font-size: 15px; color: var(--dim); white-space: nowrap; }
+.m-zodiac .z-mates .on { border-color: var(--gold); }
+.m-zodiac .z-mates .on span { color: var(--gold-text); font-weight: 700; }
+.m-zodiac .z-signs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; }
+.m-zodiac .z-signs button { min-height: 78px; padding: 6px 2px; border-radius: 18px; border: 1px solid rgba(255, 255, 255, 0.2); background: rgba(255, 255, 255, 0.05); color: #fff; font-size: 14px; font-weight: 700; letter-spacing: -0.03em; }
+.m-zodiac .z-signs i { display: block; font-style: normal; font-size: 28px; line-height: 1.2; color: var(--gold-text); }
+.m-zodiac .z-signs button[aria-pressed="true"] i { color: #000; }
+.m-zodiac .z-hits { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.m-zodiac .z-hit { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 16px; background: rgba(255, 255, 255, 0.05); font-size: 16px; text-align: left; }
+.m-zodiac .z-hit span { font-size: 13px; color: var(--dim); word-break: keep-all; }
+.m-zodiac .z-hit em { font-style: normal; font-weight: 800; }
+.m-zodiac .z-hit.ok { background: rgba(212, 175, 55, 0.18); }
+.m-zodiac .z-hit.ok span, .m-zodiac .z-hit.ok em { color: var(--gold-text); }
+.m-zodiac .z-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
+.m-zodiac .z-pair div { padding: 14px 6px; border-radius: 18px; background: rgba(255, 255, 255, 0.06); display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.m-zodiac .z-pair b { font-size: 24px; }
+.m-zodiac .z-stand { min-height: 60vh; border-radius: 28px; background: var(--gold); color: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; font-size: 22px; font-weight: 700; animation: zpulse 1s ease-in-out infinite alternate; }
+.m-zodiac .z-stand b { font-size: 48px; font-weight: 800; letter-spacing: -0.05em; white-space: nowrap; }
+.m-zodiac .z-stand .z-sign { color: #000; }
+@keyframes zpulse { from { transform: scale(0.985); } to { transform: scale(1.01); } }
+
+/* ───────────── 발표 화면 (1920×1080) ───────────── */
+.m-zodiac .zs { position: absolute; inset: 130px 72px 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 32px; text-align: center; }
+.m-zodiac .zs-title { font-size: 84px; font-weight: 800; letter-spacing: -0.04em; line-height: 1.2; word-break: keep-all; }
+.m-zodiac .zs-title.huge { font-size: 130px; }
+.m-zodiac .gold { color: var(--gold-text); }
+.m-zodiac .zs-text { font-size: 38px; line-height: 1.5; color: rgba(255, 255, 255, 0.78); word-break: keep-all; }
+.m-zodiac .zs-text.big { font-size: 56px; }
+.m-zodiac .zs-eyebrow { font-size: 36px; font-weight: 700; color: var(--gold-text); }
+.m-zodiac .zs-test { position: absolute; right: 0; top: -74px; padding: 10px 24px; border-radius: 26px; border: 2px dashed var(--gold); font-size: 26px; font-weight: 700; color: var(--gold-text); }
+.m-zodiac .zs-sound { position: absolute; right: 72px; bottom: 12px; z-index: 2; height: 40px; padding: 0 20px; border-radius: 20px; border: none; background: var(--gold); color: #000; font-size: 20px; font-weight: 700; }
+.m-zodiac .zs-tags { display: flex; gap: 16px; }
+.m-zodiac .zs-tag { padding: 12px 30px; border-radius: 40px; border: 1px solid rgba(255, 255, 255, 0.24); background: rgba(255, 255, 255, 0.06); font-size: 32px; font-weight: 700; }
+.m-zodiac .zs-tag.gold { background: var(--gold); border-color: var(--gold); color: #000; }
+.m-zodiac .zs-lobby { display: flex; align-items: center; gap: 80px; text-align: left; }
+.m-zodiac .zs-qr { display: flex; flex-direction: column; align-items: center; gap: 18px; }
+.m-zodiac .zs-addr { max-width: 560px; font-size: 24px; font-weight: 600; color: var(--gold-text); overflow-wrap: anywhere; text-align: center; }
+.m-zodiac .zs-lead { display: flex; flex-direction: column; gap: 18px; }
+.m-zodiac .zs-lobby .zs-title { font-size: 120px; }
+.m-zodiac .zs-sum { font-size: 34px; font-weight: 700; color: var(--gold-text); font-variant-numeric: tabular-nums; }
+.m-zodiac .zs-teams { width: 100%; display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
+.m-zodiac .zs-team { width: 236px; padding: 14px 20px; border-radius: 22px; border: 2px solid rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.05); display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 28px; font-weight: 600; white-space: nowrap; }
+.m-zodiac .zs-team span { overflow: hidden; text-overflow: ellipsis; }
+.m-zodiac .zs-team b { font-variant-numeric: tabular-nums; }
+.m-zodiac .zs-team.on { border-color: var(--gold); background: rgba(212, 175, 55, 0.2); color: var(--gold-text); }
+.m-zodiac .zs-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; width: 1640px; text-align: left; }
+.m-zodiac .zs-glass { padding: 40px 48px; border-radius: 28px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12); font-size: 34px; line-height: 1.45; word-break: keep-all; }
+.m-zodiac h3 { margin: 0 0 20px; font-size: 40px; font-weight: 800; color: var(--gold-text); }
+.m-zodiac .zs-glass ol { margin: 0; padding-left: 44px; display: flex; flex-direction: column; gap: 12px; }
+.m-zodiac .zs-rule { display: flex; align-items: center; gap: 20px; padding: 10px 0; }
+.m-zodiac .zs-rule b { width: 52px; height: 52px; border-radius: 26px; display: grid; place-items: center; background: var(--gold); color: #000; font-size: 28px; flex: none; }
+.m-zodiac .zs-rule.no b { background: #FF8A75; }
+.m-zodiac .zs-bets { display: flex; gap: 20px; font-size: 32px; }
+.m-zodiac .zs-bets span { padding: 14px 34px; border-radius: 40px; border: 2px solid var(--gold); }
+.m-zodiac .zs-bets b { color: var(--gold-text); }
+/* 카드 뒤집기 */
+.m-zodiac .zs-flip { position: relative; width: 470px; height: 640px; }
+.m-zodiac .zs-flip { perspective: 1600px; }
+.m-zodiac .zs-back, .m-zodiac .zs-front { position: absolute; inset: 0; border-radius: 36px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; padding: 36px; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.m-zodiac .zs-back { border: 4px solid var(--gold); background: repeating-linear-gradient(45deg, #15110400 0 22px, rgba(212, 175, 55, 0.12) 22px 24px), #100d03; font-size: 36px; font-weight: 700; color: var(--gold-text); }
+.m-zodiac .zs-back .zk { transform: scale(2.2); margin: 60px; }
+.m-zodiac .zs-front { background: linear-gradient(160deg, #f3dc92, #D4AF37 60%, #b08d22); color: #000; transform: rotateY(-180deg); }
+.m-zodiac .zs-front b { font-size: 62px; font-weight: 800; letter-spacing: -0.04em; }
+.m-zodiac .zs-front p { font-size: 32px; font-weight: 600; line-height: 1.45; word-break: keep-all; }
+.m-zodiac .zs-emoji { font-size: 130px; line-height: 1.1; }
+.m-zodiac .done .zs-back { transform: rotateY(180deg); }
+.m-zodiac .done .zs-front { transform: none; }
+.m-zodiac .turn .zs-back { animation: zback 1.3s cubic-bezier(0.4, 0, 0.2, 1) both; }
+.m-zodiac .turn .zs-front { animation: zfront 1.3s cubic-bezier(0.4, 0, 0.2, 1) both; }
+@keyframes zback { from { transform: rotateY(0); } to { transform: rotateY(180deg); } }
+@keyframes zfront { from { transform: rotateY(-180deg); } to { transform: rotateY(0); } }
+/* 문제 */
+.m-zodiac .zs-q { max-width: 1700px; font-size: 88px; font-weight: 800; line-height: 1.28; letter-spacing: -0.04em; word-break: keep-all; }
+.m-zodiac .zs-q.long { font-size: 72px; }
+.m-zodiac .zs-q.small { font-size: 46px; }
+.m-zodiac .zs-timer { font-size: 150px; font-weight: 800; line-height: 1; letter-spacing: -0.04em; color: var(--gold-text); font-variant-numeric: tabular-nums; }
+.m-zodiac .zs-timer.huge { font-size: 260px; }
+.m-zodiac .zs-note { font-size: 32px; color: rgba(255, 255, 255, 0.78); }
+/* 정답 */
+.m-zodiac .zs-answer { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 500px; gap: 32px; align-items: stretch; }
+.m-zodiac .zs-table { display: grid; gap: 10px 14px; align-content: center; }
+.m-zodiac .zs-table.two { grid-template-columns: 1fr 1fr; }
+.m-zodiac .zs-line { height: 86px; padding: 0 22px; border-radius: 20px; background: rgba(255, 255, 255, 0.06); border: 2px solid rgba(255, 255, 255, 0.1); display: grid; grid-template-columns: minmax(0, 1fr) 56px 190px 84px; align-items: center; gap: 10px; font-size: 30px; text-align: left; white-space: nowrap; }
+.m-zodiac .zs-line .n { overflow: hidden; text-overflow: ellipsis; font-weight: 700; }
+.m-zodiac .zs-line .t { font-size: 52px; font-weight: 800; color: var(--gold-text); text-align: center; }
+.m-zodiac .zs-line .a { font-size: 24px; display: flex; flex-direction: column; line-height: 1.25; }
+.m-zodiac .zs-line .a small { font-size: 22px; color: rgba(255, 255, 255, 0.7); }
+.m-zodiac .zs-line .p { font-size: 38px; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; }
+.m-zodiac .zs-line .p.minus { color: #FF8A75; }
+.m-zodiac .s1, .m-zodiac .s2, .m-zodiac .s3, .m-zodiac .s4 { opacity: 0; transition: opacity 0.4s; }
+.m-zodiac [data-step="1"] .s1, .m-zodiac [data-step="2"] :is(.s1, .s2), .m-zodiac [data-step="3"] :is(.s1, .s2, .s3), .m-zodiac [data-step="4"] :is(.s1, .s2, .s3, .s4) { opacity: 1; }
+.m-zodiac [data-step="3"] .zs-line.ok, .m-zodiac [data-step="4"] .zs-line.ok { border-color: var(--gold); background: rgba(212, 175, 55, 0.18); }
+.m-zodiac .zs-rank { padding: 24px 30px; border-radius: 28px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12); text-align: left; }
+.m-zodiac .zs-rank h3 { margin-bottom: 10px; font-size: 34px; }
+.m-zodiac .zs-rank > div > div { display: grid; grid-template-columns: 50px minmax(0, 1fr) auto; align-items: center; height: 66px; font-size: 32px; }
+.m-zodiac .zs-rank .tight > div { height: 44px; font-size: 28px; }
+.m-zodiac .zs-rank i { font-style: normal; color: rgba(255, 255, 255, 0.7); }
+.m-zodiac .zs-rank span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.m-zodiac .zs-rank .top { color: var(--gold-text); font-weight: 800; }
+/* 최종 추리 · 룰렛 · 공개 */
+.m-zodiac .zs-progress { width: 1100px; font-size: 34px; display: flex; flex-direction: column; gap: 14px; }
+.m-zodiac .zs-progress > div:first-child { display: flex; justify-content: space-between; }
+.m-zodiac .bar { height: 24px; border-radius: 12px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+.m-zodiac .bar i { display: block; height: 100%; width: 0; border-radius: 12px; background: var(--gold); transition: width 0.6s; }
+.m-zodiac .zs-lucky { display: grid; grid-template-columns: 720px 900px; gap: 80px; align-items: center; text-align: left; }
+.m-zodiac .zs-wheelbox { position: relative; width: 700px; height: 700px; display: grid; place-items: center; }
+.m-zodiac .zs-wheel { position: absolute; inset: 0; border-radius: 50%; border: 8px solid var(--gold); background: repeating-conic-gradient(from -15deg, #1d1706 0 30deg, #35290a 30deg 60deg); }
+.m-zodiac .zs-wheel span { position: absolute; left: 50%; top: 50%; width: 100px; height: 100px; margin: -50px; display: grid; place-items: center; font-size: 72px; color: var(--gold-text); }
+.m-zodiac .zs-wheelbox .zk { position: relative; transform: scale(1.9); }
+.m-zodiac .zs-pin { position: absolute; z-index: 2; top: -22px; left: 50%; transform: translateX(-50%); border: 30px solid transparent; border-top: 56px solid #fff; border-bottom: 0; }
+.m-zodiac .zs-sign { font-size: 300px; line-height: 1; color: var(--gold-text); animation: rise 0.7s both; }
+.m-zodiac .zs-strip { display: flex; gap: 16px; margin-top: 24px; }
+.m-zodiac .zs-strip span { width: 100px; height: 100px; border-radius: 50%; display: grid; place-items: center; font-size: 52px; border: 2px solid rgba(255, 255, 255, 0.2); color: rgba(255, 255, 255, 0.7); }
+.m-zodiac .zs-strip .past { border-color: var(--gold); color: var(--gold-text); }
+.m-zodiac .zs-strip .now { background: var(--gold); border-color: var(--gold); color: #000; }
+/* 시상 */
+.m-zodiac .p-results > .zk { transform: scale(1.8); margin: 40px; }
+.m-zodiac .p-results { gap: 24px; }
+.m-zodiac .zs-final { width: 1100px; display: grid; gap: 14px; }
+.m-zodiac .zs-final.two { width: 1640px; grid-template-columns: 1fr 1fr; }
+.m-zodiac .zs-final > div { height: 88px; padding: 0 36px; border-radius: 24px; background: rgba(255, 255, 255, 0.06); border: 2px solid rgba(255, 255, 255, 0.12); display: grid; grid-template-columns: 100px minmax(0, 1fr) auto; align-items: center; font-size: 38px; font-weight: 700; text-align: left; animation: rise 0.6s both; }
+.m-zodiac .zs-final i, .m-zodiac .zs-top i, .m-zodiac .zs-top em, .m-zodiac .zs-by em { font-style: normal; }
+.m-zodiac .zs-final span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.m-zodiac .zs-final .top, .m-zodiac .zs-top .top { background: var(--gold); border-color: var(--gold); color: #000; }
+.m-zodiac .zs-top { display: flex; flex-wrap: wrap; justify-content: center; gap: 28px; max-width: 1720px; }
+.m-zodiac .zs-top > div { width: 380px; padding: 36px 20px; border-radius: 28px; background: rgba(255, 255, 255, 0.06); border: 2px solid rgba(255, 255, 255, 0.14); display: flex; flex-direction: column; gap: 10px; font-size: 32px; animation: rise 0.6s both; }
+.m-zodiac .zs-top b { font-size: 60px; font-weight: 800; letter-spacing: -0.04em; overflow-wrap: anywhere; }
+.m-zodiac .zs-top.many > div { width: 268px; padding: 18px 12px; font-size: 24px; gap: 4px; }
+.m-zodiac .zs-top.many b { font-size: 38px; }
+.m-zodiac .zs-by { width: 1760px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.m-zodiac .zs-by > div { min-height: 108px; padding: 10px 26px; border-radius: 22px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.14); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; text-align: left; font-size: 24px; }
+.m-zodiac .zs-by span { color: var(--gold-text); font-weight: 700; }
+.m-zodiac .zs-by em { color: rgba(255, 255, 255, 0.78); }
+.m-zodiac .zs-by b { grid-column: 1 / -1; font-size: 31px; font-weight: 700; line-height: 1.25; word-break: keep-all; }
+
+/* ───────────── 관리 탭 (플랫폼 디자인) ───────────── */
+.admin .m-zodiac { color: var(--navy); }
+.admin .m-zodiac .zk { display: none; }
+.admin .m-zodiac .za { display: flex; flex-direction: column; gap: 24px; }
+.admin .m-zodiac > .seg { background: var(--soft); }
+.admin .m-zodiac .za-phase { font-size: 26px; font-weight: 800; letter-spacing: -0.03em; }
+.admin .m-zodiac .za-timer { font-size: 46px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; }
+.admin .m-zodiac .za-timer.soon { color: #B33A20 !important; }
+.admin .m-zodiac .za-move { display: flex; flex-wrap: wrap; gap: 10px; }
+.admin .m-zodiac .za-move .btn { height: 56px; }
+.admin .m-zodiac .za-next { flex: 1 1 240px; justify-content: center; font-size: 18px; }
+.admin .m-zodiac .za-cardbox { padding: 16px; border-radius: 18px; background: rgba(255, 255, 255, 0.6); display: flex; flex-direction: column; gap: 12px; }
+.admin .m-zodiac .za-cardbox b { font-size: 19px; }
+.admin .m-zodiac .za-cardbox .sel { width: auto; flex: 1 1 200px; }
+.admin .m-zodiac .za-board { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+.admin .m-zodiac .za-team { padding: 12px 14px; border-radius: 16px; background: rgba(255, 255, 255, 0.66); border: 1.5px solid rgba(31, 37, 64, 0.14); display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.admin .m-zodiac .za-team.on { border-color: var(--in); }
+.admin .m-zodiac .za-team .between { gap: 6px; }
+.admin .m-zodiac .za-team .sub { font-size: 13px; }
+.admin .m-zodiac .za-sent { font-size: 15px; font-weight: 700; }
+.admin .m-zodiac .za-rank > div { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; padding: 8px 4px; border-top: 1px solid rgba(31, 37, 64, 0.08); font-size: 15px; }
+.admin .m-zodiac em { font-style: normal; font-weight: 700; }
+.admin .m-zodiac summary { min-height: 44px; display: flex; align-items: center; font-size: 14px; font-weight: 700; cursor: pointer; }
+.admin .m-zodiac .za-adjust { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.admin .m-zodiac .za-adjust :last-child { grid-column: 1 / -1; }
+.admin .m-zodiac .za-pick { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; gap: 4px 10px; font-size: 15px; }
+.admin .m-zodiac .za-pick .sub { grid-column: 2; }
+.admin .m-zodiac .za-warn { color: #A33118; font-weight: 700; }
+.admin .m-zodiac .za-q { display: grid; grid-template-columns: 52px minmax(0, 1fr) 92px auto; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid rgba(31, 37, 64, 0.08); font-size: 15px; }
+.admin .m-zodiac .za-q b { font-weight: 600; word-break: keep-all; }
+.admin .m-zodiac .za-stage { font-size: 13px; font-weight: 700; }
+.admin .m-zodiac .za-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.admin .m-zodiac label.sub { display: flex; flex-direction: column; gap: 4px; }
+.admin .m-zodiac .za-find { width: 220px; }
+.admin .m-zodiac .za-people { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 16px; align-items: start; }
+.admin .m-zodiac .za-group { padding: 14px 16px; border-radius: 18px; background: rgba(255, 255, 255, 0.66); }
+.admin .m-zodiac .za-person { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid rgba(31, 37, 64, 0.08); font-size: 15px; font-weight: 600; }
+.admin .m-zodiac .za-person .sub { font-size: 12px; white-space: nowrap; }
+.admin .m-zodiac .za-person small { display: block; font-size: 12px; font-weight: 500; overflow-wrap: anywhere; }
+.admin .m-zodiac .za-person .btn { padding: 0 10px; }
+.admin .m-zodiac .za-dot { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; border: 2px solid rgba(31, 37, 64, 0.5); }
+.admin .m-zodiac .za-dot.on { background: var(--in); border-color: var(--in); }
+@media (max-width: 640px) {
+  .admin .m-zodiac .za-people { grid-template-columns: minmax(0, 1fr); }
+  .admin .m-zodiac .za-person { grid-template-columns: minmax(0, 1fr) auto; }
+  .admin .m-zodiac .za-person .row-btns { grid-column: 1 / -1; }
+  .admin .m-zodiac .za-q { grid-template-columns: 52px minmax(0, 1fr); }
+  .admin .m-zodiac .za-q .sub, .admin .m-zodiac .za-q .row-btns { grid-column: 2; }
+  .admin .m-zodiac .za-find { width: 100%; }
+}

@@ -29,9 +29,9 @@
 1. 왼쪽 메뉴 **SQL Editor** → **New query**
 2. [`core.sql`](core.sql)을 전부 복사해 붙여 넣고 **Run**
 3. 위험한 작업이라는 경고가 뜨면 그대로 실행합니다. `drop trigger`, `revoke` 때문이고 기존 자료는 지우지 않습니다.
-4. "Success. No rows returned"가 나오면 끝입니다.
+4. "Success. No rows returned"가 나오면 새 쿼리를 열어 [`modules/zodiac.sql`](modules/zodiac.sql)(별자리 탐정)도 같은 방법으로 실행합니다. **반드시 `core.sql` 다음에** 실행합니다.
 
-확인: **Table Editor**에 표 5개(`sessions`, `teams`, `participants`, `dinner_rsvp`, `team_votes`)가 있고, `sessions`에 코드가 `27q1`인 줄이 하나 있습니다. **Storage**에는 `branding`이 있습니다.
+확인: **Table Editor**에 기본 표 5개(`sessions`, `teams`, `participants`, `dinner_rsvp`, `team_votes`)와 `zodiac_`으로 시작하는 표 5개가 있고, `sessions`에 코드가 `27q1`인 줄이 하나 있습니다. **Storage**에는 `branding`이 있습니다.
 
 ## 3. 관리자 비밀번호 정하기
 
@@ -89,6 +89,7 @@ sessionCode: "27q1",
 | "세션을 찾을 수 없어요" | `config.js`의 `sessionCode`와 `core.sql` 맨 아래 코드가 같은지 |
 | "서버가 모르는 동작이에요" | `functions/admin/index.ts`를 최신 코드로 다시 배포 |
 | 화면이 30초쯤 늦게 바뀜 | 네트워크가 실시간 연결을 막는 경우입니다. 느리지만 계속 쓸 수 있습니다. **Database → Publications → supabase_realtime**에 `sessions`가 켜져 있는지도 확인 |
+| 별자리 탐정 탭에 "게임 DB가 아직 없어요" | `modules/zodiac.sql`을 실행했는지 |
 | 배경 이미지를 올리지 못함 | Storage에 `branding`이 있는지. 없으면 `core.sql`을 다시 실행 |
 
 ## 코드를 고친 뒤
@@ -96,4 +97,6 @@ sessionCode: "27q1",
 GitHub에 올리는 것만으로는 서버가 바뀌지 않습니다.
 
 - `core.sql`을 고쳤으면 SQL Editor에서 다시 실행합니다. 여러 번 실행해도 명단과 투표는 남습니다.
+- `modules/zodiac.sql`도 다시 실행할 수 있습니다. 생일과 진행 상태는 남습니다.
+- `js/modules/zodiac-engine.js`(게임 규칙)를 고쳤으면 `node scripts/sync-zodiac.mjs`를 실행한 뒤 아래처럼 다시 배포합니다.
 - `functions/admin/index.ts`를 고쳤으면 **Edge Functions → admin → Code**에 다시 붙여 넣고 Deploy합니다.

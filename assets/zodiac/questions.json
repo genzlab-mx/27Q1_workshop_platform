@@ -1,0 +1,164 @@
+[
+  {
+    "id": "s1-month-even",
+    "stage": 1,
+    "text": "우리 조 전원의 생일 '월'을 모두 더하면 짝수다",
+    "template": "SUM",
+    "params": {
+      "of": "month",
+      "op": "even"
+    }
+  },
+  {
+    "id": "s1-day-100",
+    "stage": 1,
+    "text": "우리 조 전원의 생일 '일'을 모두 더하면 100 이상이다",
+    "template": "SUM",
+    "params": {
+      "of": "day",
+      "op": "gte",
+      "n": 100
+    }
+  },
+  {
+    "id": "s1-month-50",
+    "stage": 1,
+    "text": "우리 조 전원의 생일 '월'을 모두 더하면 50 이상이다",
+    "template": "SUM",
+    "params": {
+      "of": "month",
+      "op": "gte",
+      "n": 50
+    }
+  },
+  {
+    "id": "s1-day-odd",
+    "stage": 1,
+    "text": "우리 조 전원의 생일 '일'을 모두 더하면 홀수다",
+    "template": "SUM",
+    "params": {
+      "of": "day",
+      "op": "odd"
+    }
+  },
+  {
+    "id": "s2-half",
+    "stage": 2,
+    "text": "상반기 생일이 절반 이상이다",
+    "template": "COUNT",
+    "params": {
+      "cond": "h1",
+      "op": "gte",
+      "n": "half"
+    }
+  },
+  {
+    "id": "s2-fire",
+    "stage": 2,
+    "text": "불 원소(양·사자·사수)가 2명 이상이다",
+    "template": "COUNT",
+    "params": {
+      "cond": "el:0",
+      "op": "gte",
+      "n": 2
+    }
+  },
+  {
+    "id": "s2-odd-more",
+    "stage": 2,
+    "text": "홀수 달 생일이 짝수 달 생일보다 많다",
+    "template": "COUNT",
+    "params": {
+      "cond": "oddm",
+      "op": "more",
+      "vs": "evenm"
+    }
+  },
+  {
+    "id": "s2-elements",
+    "stage": 2,
+    "text": "4원소(불·흙·바람·물)가 모두 있다",
+    "template": "DUP_ELEMENT_ALL",
+    "params": {}
+  },
+  {
+    "id": "s2-d15",
+    "stage": 2,
+    "text": "생일의 '일'이 15 이하인 사람이 정확히 4명이다",
+    "template": "COUNT",
+    "params": {
+      "cond": "d15",
+      "op": "eq",
+      "n": 4
+    }
+  },
+  {
+    "id": "s3-first",
+    "stage": 3,
+    "text": "가장 빠른 생일은 2월 15일 이전이다",
+    "template": "EXTREME",
+    "params": {
+      "which": "first",
+      "op": "before",
+      "m": 2,
+      "d": 15
+    }
+  },
+  {
+    "id": "s3-last",
+    "stage": 3,
+    "text": "가장 늦은 생일은 11월 1일 이후다",
+    "template": "EXTREME",
+    "params": {
+      "which": "last",
+      "op": "after",
+      "m": 11,
+      "d": 1
+    }
+  },
+  {
+    "id": "s3-pair",
+    "stage": 3,
+    "text": "생일이 14일 이내로 가까운 두 사람이 있다",
+    "template": "PAIR_WITHIN",
+    "params": {
+      "n": 14
+    }
+  },
+  {
+    "id": "s3-pair7",
+    "stage": 3,
+    "text": "생일이 7일 이내로 가까운 두 사람이 있다",
+    "template": "PAIR_WITHIN",
+    "params": {
+      "n": 7
+    }
+  },
+  {
+    "id": "s4-dup",
+    "stage": 4,
+    "text": "같은 별자리인 사람이 있다",
+    "template": "DUP_SIGN",
+    "params": {}
+  },
+  {
+    "id": "s4-aquarius",
+    "stage": 4,
+    "text": "물병자리인 사람이 있다",
+    "template": "HAS_SIGN",
+    "params": {
+      "sign": 10
+    }
+  },
+  {
+    "id": "s4-winter",
+    "stage": 4,
+    "text": "겨울(12~2월) 생일이 2명 이상이다",
+    "template": "COUNT",
+    "params": {
+      "cond": "se:winter",
+      "op": "gte",
+      "n": 2
+    }
+  }
+]

@@ -5,7 +5,8 @@
 //   core 항상 들어가는 프로그램 (빼지 않습니다)
 window.WS_PROGRAMS = [
   { id: "lobby", label: "대기", desc: "입장하고 우리 조를 확인", core: true },
-  // 아이스브레이킹 게임은 여기에
+  // 아이스브레이킹 게임은 여기에 (매번 바뀝니다)
+  { id: "zodiac", label: "별자리 탐정", desc: "아이스브레이킹 · 조별 추리 게임", tab: true },
   { id: "dinner", label: "석식 투표", desc: "참석 / 미참석", core: true, tab: true },
   { id: "teamvote", label: "우수팀 투표", desc: "발표가 좋았던 조 고르기", core: true, tab: true },
   // 그 밖의 추가 프로그램은 여기에
