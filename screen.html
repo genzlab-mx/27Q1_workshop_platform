@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ko" class="is-screen">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>발표 화면 · Gen Z Lab.</title>
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<link rel="apple-touch-icon" href="assets/favicon.png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="css/style.css?v=20261224a">
+<script src="config.js?v=20261224a"></script>
+<script src="js/defaults.js?v=20261224a"></script>
+<script src="js/theme.js?v=20261224a"></script>
+</head>
+<body class="screen">
+<div class="bg" aria-hidden="true"><i></i></div>
+
+<div id="stage">
+  <div class="s-head brand">
+    <img src="assets/logo-navy.png" alt="Gen Z Lab.">
+    <span class="bar"></span>
+    <span class="name">Gen Z Lab. 워크샵</span>
+  </div>
+  <!-- 진행 중인 프로그램이 여기에 그려집니다 (js/modules/<id>.js) -->
+  <div id="host" class="host"></div>
+  <div class="s-msg glass" id="msg" hidden></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script src="js/programs.js?v=20261224a"></script>
+<script src="js/common.js?v=20261224a"></script>
+<script src="js/demo.js?v=20261224a"></script>
+<!-- 프로그램 모듈: 추가하면 세 HTML 에 모두 한 줄씩 넣습니다 -->
+<script src="js/modules/lobby.js?v=20261224a"></script>
+<script src="js/modules/dinner.js?v=20261224a"></script>
+<script src="js/modules/teamvote.js?v=20261224a"></script>
+<script src="js/modules/end.js?v=20261224a"></script>
+<!-- /프로그램 모듈 -->
+<script src="js/screen.js?v=20261224a"></script>
+</body>
+</html>

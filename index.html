@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>워크샵 참여 · Gen Z Lab.</title>
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<link rel="apple-touch-icon" href="assets/favicon.png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="css/style.css?v=20261224a">
+<script src="config.js?v=20261224a"></script>
+<script src="js/defaults.js?v=20261224a"></script>
+<script src="js/theme.js?v=20261224a"></script>
+</head>
+<body>
+<div class="bg" aria-hidden="true"><i></i></div>
+
+<main class="join">
+  <div class="topline">
+    <div class="brand">
+      <img src="assets/logo-navy.png" alt="Gen Z Lab.">
+      <span class="bar"></span>
+      <span class="name">Gen Z Lab. 워크샵</span>
+    </div>
+    <button type="button" class="user" id="user" hidden title="로그아웃">
+      <b id="user-name"></b><span id="user-team"></span>
+    </button>
+  </div>
+
+  <div class="notice" id="notice" role="status" hidden></div>
+
+  <section id="view-loading" class="view"><h1 id="loading-text">불러오는 중…</h1></section>
+
+  <section id="view-login" class="view" hidden>
+    <h1 class="lines" id="welcome"></h1>
+    <form class="glass card with-mascot" id="login-form" autocomplete="off">
+      <img class="mascot" src="assets/glimming.png" alt="">
+      <label class="card-title" for="login-knox">Knox ID</label>
+      <input class="field" id="login-knox" type="text" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="40" placeholder="예: gildong.hong">
+      <div class="stack" id="login-name-row" hidden>
+        <label class="card-title" for="login-name">이름</label>
+        <input class="field" id="login-name" type="text" maxlength="30" placeholder="이름">
+      </div>
+      <p class="hint left" id="login-help"></p>
+      <button type="submit" class="btn-coral" id="login-btn">출석하기</button>
+    </form>
+  </section>
+
+  <!-- 진행 중인 프로그램이 여기에 그려집니다 (js/modules/<id>.js) -->
+  <div id="host" class="host" hidden></div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script src="js/programs.js?v=20261224a"></script>
+<script src="js/common.js?v=20261224a"></script>
+<script src="js/demo.js?v=20261224a"></script>
+<!-- 프로그램 모듈: 추가하면 세 HTML 에 모두 한 줄씩 넣습니다 -->
+<script src="js/modules/lobby.js?v=20261224a"></script>
+<script src="js/modules/dinner.js?v=20261224a"></script>
+<script src="js/modules/teamvote.js?v=20261224a"></script>
+<script src="js/modules/end.js?v=20261224a"></script>
+<!-- /프로그램 모듈 -->
+<script src="js/app.js?v=20261224a"></script>
+</body>
+</html>
