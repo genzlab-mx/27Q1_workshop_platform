@@ -1,4 +1,4 @@
-// 이번 워크샵의 기본 문구와 배경. 분기마다 이 파일을 고칩니다.
+// 이번 워크샵의 기본 문구, 색, 배경. 분기마다 이 파일을 고칩니다.
 // 관리 화면의 '화면 꾸미기'에서 저장한 값이 있으면 그 값이 먼저입니다.
 window.WS_DEFAULTS = {
   texts: {
@@ -7,6 +7,8 @@ window.WS_DEFAULTS = {
     endBody: "워크샵이 모두 끝났어요.\n조심히 들어가세요.",
   },
   theme: {
+    main: "#000000",                     // 기본 색: 글자, 진한 버튼 (별자리 원정대의 검정)
+    point: "#D4AF37",                    // 포인트 색: 주요 버튼, 강조 (별자리 원정대의 골드)
     mode: "image",                       // image | color | gradient
     image: "assets/background.jpg",
     imagePortrait: null,                 // 휴대폰에서만 쓸 이미지

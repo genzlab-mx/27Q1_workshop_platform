@@ -1,6 +1,7 @@
 // theme: 배경과 글자색. 세 화면이 함께 씁니다. <head> 에서 불러 첫 화면을 그리기 전에 적용합니다.
 // 배경은 CSS 변수로만 바꿉니다. 이미지 경로를 CSS 나 모듈에 직접 적지 마세요.
 //   --bg-color  --bg-image  --bg-veil  --on-bg(배경 위에 바로 놓이는 글자색)
+//   --main(기본 색: 글자·진한 버튼)  --point(포인트 색: 주요 버튼)  --on-point  --point-text
 window.WSTheme = (function () {
   const cfg = window.WORKSHOP_CONFIG || {};
   const demo = new URLSearchParams(location.search).get("demo") === "1";
@@ -27,6 +28,8 @@ window.WSTheme = (function () {
       image: safeImage(t.image),
       imagePortrait: safeImage(t.imagePortrait),
       portraitFit: one(t.portraitFit, ["cover", "rotate"], "cover"),
+      main: HEX.test(t.main) ? t.main : DEFAULT.main,
+      point: HEX.test(t.point) ? t.point : DEFAULT.point,
       color: HEX.test(t.color) ? t.color : DEFAULT.color,
       color2: HEX.test(t.color2) ? t.color2 : DEFAULT.color2,
       text: one(t.text, ["auto", "dark", "light"], "auto"),
@@ -37,17 +40,47 @@ window.WSTheme = (function () {
     return out;
   }
 
+  // ── 색 계산 ──
+  const lin = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+  const luma = (r, g, b) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  const rgbOf = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const hexLuma = (hex) => luma(...rgbOf(hex));
+  const onWhite = (hex) => 1.05 / (hexLuma(hex) + 0.05); // 흰 바탕과의 명암비
+  // 흰 카드 위에서 읽힐 만큼만 어둡게 합니다. 이미 충분히 진하면 고른 색 그대로입니다.
+  function deepen(hex, ratio) {
+    let out = hex.toUpperCase();
+    for (let k = 0.97; onWhite(out) < ratio; k -= 0.03) out = "#" + rgbOf(hex).map((c) => Math.round(c * k).toString(16).padStart(2, "0")).join("").toUpperCase();
+    return out;
+  }
+  const inkOf = (hex) => deepen(hex, 7);
+  // 바탕 밝기 l 위에서 기본 색 글자와 흰 글자 중 더 잘 보이는 쪽
+  const toneOf = (l, main) => ((l + 0.05) / (hexLuma(inkOf(main)) + 0.05) >= 1.05 / (l + 0.05) ? "dark" : "light");
+
+  function paintColors(el, t) {
+    const main = inkOf(t.main);
+    const set = (k, v) => el.style.setProperty(k, v);
+    set("--main", main);
+    set("--main-rgb", rgbOf(main).join(" "));
+    set("--point", t.point);
+    set("--point-rgb", rgbOf(t.point).join(" "));
+    set("--on-point", toneOf(hexLuma(t.point), t.main) === "dark" ? main : "#FFFFFF");
+    set("--point-text", deepen(t.point, 6.5));
+    // 로고 원본은 남색입니다. 기본 색이 남색이 아니면 검은 로고로 씁니다.
+    set("--logo-dark", main === "#1F2540" ? "none" : "brightness(0)");
+  }
+
   // el 에 배경 변수를 넣습니다. 전체 화면(<html>)과 미리보기 상자가 같은 방법을 씁니다.
   function paint(el, theme, isPortrait) {
     const t = clean(theme);
     const own = isPortrait && t.imagePortrait;
     const tone = own ? t.tonePortrait : t.tone;
     const image = t.mode === "image" ? own || t.image : null;
+    paintColors(el, t);
     el.style.setProperty("--bg-color", t.color);
     el.style.setProperty("--bg-image",
       image ? 'url("' + new URL(image, location.href).href + '")'
         : t.mode === "gradient" ? "linear-gradient(135deg, " + t.color + ", " + t.color2 + ")" : "none");
-    // 덮개는 글자가 더 잘 보이는 쪽으로: 어두운 글자면 흰색, 밝은 글자면 남색
+    // 덮개는 글자가 더 잘 보이는 쪽으로: 어두운 글자면 흰색, 밝은 글자면 어두운 색
     el.style.setProperty("--bg-veil", (tone === "light" ? "rgba(16,19,36," : "rgba(255,255,255,") + t.overlay / 100 + ")");
     el.dataset.tone = tone;
     el.dataset.fit = image && isPortrait && !own && t.portraitFit === "rotate" ? "rotate" : "cover";
@@ -83,12 +116,7 @@ window.WSTheme = (function () {
   current = clean(cached);
   repaint();
 
-  // ── 자동 글자색: 평균 밝기에서 남색과 흰색 중 더 잘 보이는 쪽 ──────────────
-  const lin = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
-  const luma = (r, g, b) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
-  const hexLuma = (h) => luma(...[1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
-  const toneOf = (l) => ((l + 0.05) / (hexLuma("#1F2540") + 0.05) >= 1.05 / (l + 0.05) ? "dark" : "light");
-
+  // ── 자동 글자색: 배경의 평균 밝기로 정합니다 ──────────────────────────────
   function loadImage(src) {
     return new Promise((resolve, reject) => {
       const img = new Image();
@@ -113,10 +141,10 @@ window.WSTheme = (function () {
   async function withTone(theme) {
     const t = Object.assign({}, theme);
     if (t.text !== "auto") { t.tone = t.tonePortrait = t.text; return t; }
-    if (t.mode === "color") t.tone = toneOf(hexLuma(t.color));
-    else if (t.mode === "gradient") t.tone = toneOf((hexLuma(t.color) + hexLuma(t.color2)) / 2);
-    else if (t.image) t.tone = toneOf(await imageLuma(t.image));
-    t.tonePortrait = t.mode === "image" && t.imagePortrait ? toneOf(await imageLuma(t.imagePortrait)) : t.tone;
+    if (t.mode === "color") t.tone = toneOf(hexLuma(t.color), t.main);
+    else if (t.mode === "gradient") t.tone = toneOf((hexLuma(t.color) + hexLuma(t.color2)) / 2, t.main);
+    else if (t.image) t.tone = toneOf(await imageLuma(t.image), t.main);
+    t.tonePortrait = t.mode === "image" && t.imagePortrait ? toneOf(await imageLuma(t.imagePortrait), t.main) : t.tone;
     return t;
   }
 
@@ -143,5 +171,5 @@ window.WSTheme = (function () {
     }
   }
 
-  return { DEFAULT, HEX, clean, paint, apply, withTone, shrink };
+  return { DEFAULT, HEX, clean, paint, apply, withTone, shrink, inkOf };
 })();

@@ -1,4 +1,4 @@
-// admin-theme: 관리 화면의 '화면 꾸미기' 탭 (배경과 문구)
+// admin-theme: 관리 화면의 '화면 꾸미기' 탭 (색, 배경, 문구)
 window.WSAdminTheme = (function () {
   const { h, demo, db, texts, mascot } = window.WS;
   const T = window.WSTheme;
@@ -39,15 +39,19 @@ window.WSAdminTheme = (function () {
     ui.clearPortrait.hidden = !draft.imagePortrait;
     ui.dropLabel.textContent = draft.image ? "이미지 바꾸기" : "이미지 고르기";
     ui.dropPLabel.textContent = draft.imagePortrait ? "휴대폰용 이미지 바꾸기" : "휴대폰용 이미지 고르기 (선택)";
-    for (const k of ["color", "color2"]) {
+    for (const k of ["main", "point", "color", "color2"]) {
       ui[k].value = draft[k];
       if (document.activeElement !== ui[k + "Hex"]) { ui[k + "Hex"].value = draft[k].toUpperCase(); ui[k + "Hex"].classList.remove("bad"); }
     }
+    const ink = T.inkOf(draft.main);
+    ui.mainNote.hidden = ink === draft.main.toUpperCase();
+    ui.mainNote.textContent = "고른 색이 밝아서, 글자가 읽히도록 조금 진한 " + ink + "(으)로 보여 줍니다.";
+    ui.colorReset.disabled = draft.main === T.DEFAULT.main && draft.point === T.DEFAULT.point;
     ui.overlay.value = draft.overlay;
     ui.overlayNote.textContent = draft.overlay + "%";
     ui.save.disabled = saving || !dirty;
     ui.save.textContent = saving ? "저장하는 중…" : "저장";
-    ui.state.textContent = dirty ? "아직 저장하지 않았어요." : "지금 적용된 배경이에요.";
+    ui.state.textContent = dirty ? "아직 저장하지 않았어요." : "지금 적용된 모습이에요.";
     preview();
   }
 
@@ -59,9 +63,9 @@ window.WSAdminTheme = (function () {
     }));
     return box;
   };
-  function colorField(key) {
-    ui[key] = h("input.swatch", { type: "color", "aria-label": "색 고르기", oninput: (e) => change({ [key]: e.target.value.toUpperCase() }) });
-    ui[key + "Hex"] = h("input.sel.hex", { maxLength: 7, spellcheck: false, "aria-label": "색 코드 (#RRGGBB)", oninput: (e) => {
+  function colorField(key, name = "") {
+    ui[key] = h("input.swatch", { type: "color", "aria-label": name + " 색 고르기", oninput: (e) => change({ [key]: e.target.value.toUpperCase() }) });
+    ui[key + "Hex"] = h("input.sel.hex", { maxLength: 7, spellcheck: false, "aria-label": name + " 색 코드 (#RRGGBB)", oninput: (e) => {
       let v = e.target.value.trim();
       if (/^[0-9A-Fa-f]{6}$/.test(v)) v = "#" + v;
       const ok = T.HEX.test(v);
@@ -115,17 +119,17 @@ window.WSAdminTheme = (function () {
       draft = T.clean(out.session.settings.theme);
       dirty = false;
       files = {};
-      ctx.toast("모든 화면의 배경을 바꿨어요");
+      ctx.toast("모든 화면에 적용했어요");
     } catch (e) { ctx.toast(e.message); }
     saving = false;
     ctx.rerender();
   }
   async function reset(button) {
-    if (!(await ctx.ask("기본 배경으로 되돌릴까요?\n모든 화면에 바로 적용됩니다.", "되돌리기"))) return;
+    if (!(await ctx.ask("색과 배경을 모두 기본값으로 되돌릴까요?\n모든 화면에 바로 적용됩니다.", "되돌리기"))) return;
     if (!(await ctx.api("theme_save", { theme: null }, button))) return;
     files = {};
     dirty = false;
-    ctx.toast("기본 배경으로 되돌렸어요");
+    ctx.toast("기본값으로 되돌렸어요");
     ctx.rerender();
   }
 
@@ -144,7 +148,7 @@ window.WSAdminTheme = (function () {
   }
 
   const stageOf = (cls, title) => h("div.pv." + cls, h("div.bg", h("i")),
-    h("div.pv-in", h("img.logo", { src: "assets/logo-navy.png", alt: "" }), title, h("div.pv-card.glass", mascot(), h("span", "카드 안의 글자"), h("i"))));
+    h("div.pv-in", h("img.logo", { src: "assets/logo-navy.png", alt: "" }), title, h("div.pv-card.glass", mascot(), h("span", "카드 안의 글자"), h("i.dark", "기본 버튼"), h("i", "포인트 버튼"))));
 
   return {
     mount(el, c) {
@@ -164,17 +168,23 @@ window.WSAdminTheme = (function () {
       ui.colorLabel = h("div.h");
       ui.overlay = h("input", { type: "range", min: 0, max: 60, step: 5, id: "overlay", oninput: (e) => change({ overlay: Number(e.target.value) }) });
       ui.overlayNote = h("span.sub");
+      ui.mainNote = h("div.sub", { hidden: true });
+      ui.colorReset = h("button.btn.ghost.small", { type: "button", onclick: () => change({ main: T.DEFAULT.main, point: T.DEFAULT.point }) }, "기본 · 포인트 색만 처음 값으로");
       ui.state = h("span.sub");
       ui.save = h("button.btn.coral", { type: "button", onclick: save }, "저장");
       ui.textSave = h("button.btn", { type: "button", disabled: true, onclick: (e) => saveTexts(e.currentTarget) }, "문구 저장");
       el.append(h("div.cols",
         h("div.left",
-          h("section.glass", h("h2", "배경"), ui.mode, ui.imageBox,
+          h("section.glass", h("h2", "색상"),
+            h("div.sub", "기본 색은 글자와 진한 버튼, 포인트 색은 주요 버튼과 강조에 쓰입니다."),
+            h("div.color-cols", h("div.field-group", h("div.h", "기본 색"), colorField("main", "기본")), h("div.field-group", h("div.h", "포인트 색"), colorField("point", "포인트"))),
+            ui.mainNote, ui.colorReset,
+            h("h2", "배경"), ui.mode, ui.imageBox,
             h("div.color-cols", h("div.field-group", ui.colorLabel, colorField("color")), ui.color2Box),
             h("div.field-group", h("div.h", "배경 위 글자색"), ui.text),
             h("div.field-group", h("label.h", { htmlFor: "overlay" }, "덮개 (글자가 잘 안 보일 때)"), h("div.range", ui.overlay, ui.overlayNote)),
             ui.state,
-            h("div.between", h("button.btn.ghost", { type: "button", onclick: (e) => reset(e.currentTarget) }, "기본 배경으로 되돌리기"), ui.save))),
+            h("div.between", h("button.btn.ghost", { type: "button", onclick: (e) => reset(e.currentTarget) }, "모두 기본값으로"), ui.save))),
         h("div.right.stack.gap",
           h("section.glass", h("h2", "미리보기"), h("div.sub", "저장을 눌러야 다른 화면에 적용됩니다."), h("div.pv-row", ui.phone, ui.wide)),
           h("section.glass", h("h2", "문구"), textField("welcome", "첫 화면 문구", 120, 3), textField("endTitle", "마무리 제목", 60, 2), textField("endBody", "마무리 본문", 200, 2),

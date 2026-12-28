@@ -103,6 +103,9 @@ function cleanTheme(t: Row) {
     image: imageOf(t.image),
     imagePortrait: imageOf(t.imagePortrait),
     portraitFit: pick(t.portraitFit, ["cover", "rotate"], "휴대폰 처리"),
+    // 기본 색과 포인트 색. 없으면 화면이 js/defaults.js 의 값을 씁니다.
+    main: t.main == null ? null : color(t.main),
+    point: t.point == null ? null : color(t.point),
     color: color(t.color),
     color2: color(t.color2),
     text: pick(t.text, ["auto", "dark", "light"], "글자색"),
