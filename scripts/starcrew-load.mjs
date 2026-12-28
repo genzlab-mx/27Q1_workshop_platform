@@ -149,7 +149,7 @@ try {
     await step("next"); await settle("특기 · 투표");
     if (view.state.phase !== "REVEAL") { await step("next"); await settle("결과"); }
     if (id !== "values") await answer(cap).then(() => check(false, "마감 뒤에 제출됨"), () => {});
-    phones[0].pub.results.forEach((x) => { score[x.no] = (score[x.no] || 0) + x.total; check(x.total === x.out + x.dec + x.skill, "점수 합이 다름"); });
+    phones[0].pub.results.forEach((x) => { score[x.no] = (score[x.no] || 0) + x.total; check(x.total === x.dec + x.skill, "점수 합이 다름"); });
     if (id === "hundred") check(phones[0].pub.show.truth === phones.filter((p) => p.survey[0]).length, "설문 집계가 직접 센 값과 다름");
     check(phones[0].pub.ranking.every((x) => x.score === score[x.no]), "누적 점수가 라운드 합계와 다름");
     log(r + "라운드 끝 · " + E.mission(id).name);

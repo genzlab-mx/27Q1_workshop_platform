@@ -46,7 +46,7 @@ test("협상: 짝과 마지막 세 조", () => {
   assert.deepEqual(score("nego", ["share", "share", "steal", "share"]), [30, 30, 50, 0]);
   assert.deepEqual(score("nego", ["steal", "steal", "steal", "share", "share"]), [0, 0, 50, 0, 0]);
 });
-// fx: 조마다의 특기 {조: [효과, 점수]}, dec: 조마다의 결정 점수(동굴 층 또는 용암 다리로 만듦)
+// fx: 조마다의 특기 {조: [효과, 점수]}, dec: 조마다의 문제 점수(동굴 층 또는 용암 다리로 만듦)
 const fight = (fx, list, { aims = {}, last = {}, alts = {}, id = "cave" } = {}) => {
   const skills = E.SKILLS.map((s) => ({ ...s })), caps = {};
   nos(list.length).forEach((no) => { const [f, v] = fx[no] || ["custom", null]; skills[no] = { fx: f, name: "시험", v: v || null, text: "" }; caps[no] = { pid: "p" + no, sign: no }; });
@@ -54,7 +54,7 @@ const fight = (fx, list, { aims = {}, last = {}, alts = {}, id = "cave" } = {}) 
 };
 const S = (r) => r.map((x) => x.skill);
 test("지목하는 특기", () => {
-  const D = [3, 1, 5, 0]; // 결정 점수 30, 10, 0(가장 깊음), 미제출 0
+  const D = [3, 1, 5, 0]; // 문제 점수 30, 10, 0(가장 깊음), 미제출 0
   const at = (f, v, to, more = {}) => S(fight({ 1: [f, v], ...more }, D, { aims: { 1: to } }));
   assert.deepEqual(at("duel", 10, 2), [10, -10, 0, 0]);
   assert.deepEqual(S(fight({ 2: ["duel", 10] }, D, { aims: { 2: 1 } })), [10, -10, 0, 0]); // 지면 내준다
@@ -68,12 +68,13 @@ test("지목하는 특기", () => {
   assert.deepEqual(S(fight({ 2: ["bet", 20] }, D, { aims: { 2: 1 } })), [0, 20, 0, 0]); assert.deepEqual(at("bet", 20, 2), [0, 0, 0, 0]);
   assert.deepEqual(S(fight({ 1: ["duel", 10] }, D)), [0, 0, 0, 0]); assert.deepEqual(at("duel", 10, 1), [0, 0, 0, 0]); // 지목 없음, 자기 조
 });
-test("철벽은 해로운 지목만 막고, 여러 조가 노려도 결정 점수보다 많이 잃지 않는다", () => {
+test("철벽은 해로운 지목만 막고, 여러 조가 노려도 문제 점수보다 많이 잃지 않는다", () => {
   assert.deepEqual(S(fight({ 1: ["steal", 10], 2: ["shield", 10] }, [3, 1, 5], { aims: { 1: 2 } })), [0, 0, 0]);
   assert.deepEqual(S(fight({ 1: ["ally", 10], 2: ["shield", 10] }, [3, 1, 5], { aims: { 1: 2 } })), [10, 10, 0]);
   assert.deepEqual(S(fight({ 3: ["shield", 10] }, [3, 1, 5])), [0, 0, 10]);
   const r = fight({ 1: ["steal", 20], 2: ["steal", 20], 3: ["steal", 20] }, [1, 1, 1, 3, 5], { aims: { 1: 4, 2: 4, 3: 4 } });
-  assert.equal(r[3].skill, -30); assert.equal(r[3].total, r[3].out);
+  assert.equal(fight({ 1: ["swap"], 2: ["steal", 30] }, [4, 1, 5], { aims: { 1: 3, 2: 1 } })[0].total, 0); // 맞바꾸고 빼앗겨도 0점까지
+  assert.equal(r[3].skill, -30); assert.equal(r[3].total, 0);
 });
 test("저절로 적용되는 특기", () => {
   const one = (f, v, list, o) => fight({ 1: [f, v] }, list, o)[0];
@@ -81,8 +82,10 @@ test("저절로 적용되는 특기", () => {
   assert.equal(one("comfort", 20, [3, 5], { last: { 1: { dec: 0 } } }).skill, 20); assert.equal(one("comfort", 20, [3, 5], { last: { 1: { dec: 10 } } }).skill, 0);
   assert.equal(one("neighbor", 10, [5, 3]).skill, 10); assert.equal(one("plus", 10, [3, 5]).skill, 10);
   assert.equal(one("gamble", 20, [3, 5]).skill, 20); assert.equal(one("gamble", 20, [5, 3]).skill, -10);
-  assert.equal(one("double", null, [3, 5]).skill, 10); assert.equal(one("wild", null, [3, 5]).out, 20);
-  assert.equal(one("plus", 10, [5, 3], { last: { 1: { dec: 10, fx: "baton" } } }).skill, 10);
+  assert.equal(one("floor", 20, [1, 5]).total, 20); assert.equal(one("floor", 20, [5, 3]).total, 20); assert.equal(one("floor", 20, [3, 5]).skill, 0);
+  const baton = { last: { 1: { dec: 10, fx: "baton", v: 15 } } };
+  assert.equal(one("plus", 10, [3, 5], baton).skill, 25); assert.equal(one("plus", 10, [5, 3], baton).skill, 0);
+  assert.equal(E.skillOf([{ fx: "없어진 효과" }], 0).fx, "duel");
   assert.equal(one("alt", null, [5, 4], { alts: { 1: { v: 3 } } }).dec, 30); assert.equal(one("plus", 10, [5, 4], { alts: { 1: { v: 3 } } }).dec, 0);
 });
 test("특기 고치기: 확인하고, 다음 라운드부터 적용하고, 다시 시작해도 남는다", () => {
@@ -98,7 +101,7 @@ test("대장이 바뀌면 지목을 지우고, 합계는 항상 맞는다", () =
   const G = game([8, 8, 8], ["cave"]); until(G, "MEET"); const c = E.capOf(G, 1, 1).pid;
   E.apply(G, { op: "aim", round: 1, team_no: 1, aim: 2 }); go(G, "captain", { team_no: 1, pid: G.people.find((p) => p.team_no === 1 && p.pid !== c).pid });
   assert.equal(E.answerOf(G, 1, 1).aim, null); until(G, "REVEAL");
-  G.state.r[1].results.forEach((x) => { assert.equal(x.total, x.out + x.dec + x.skill); assert.equal(x.skill, x.notes.reduce((a, n) => a + n.p, 0)); });
+  G.state.r[1].results.forEach((x) => { assert.equal(x.total, x.dec + x.skill); assert.equal(x.skill, x.notes.reduce((a, n) => a + n.p, 0)); });
 });
 test("조원 수가 달라도 모두 한 번은 나간다", () => {
   for (const plan of [undefined, ["lava", "cave", "island", "nego", "case"]]) {

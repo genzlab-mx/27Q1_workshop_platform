@@ -46,7 +46,7 @@ create table if not exists public.starcrew_answers (
   run     text not null,
   round   integer not null,
   team_no integer not null,
-  data    jsonb,          -- 결정 {"v": …}
+  data    jsonb,          -- 답 {"v": …}
   alt     jsonb,          -- 특기 '답 두 개'의 두 번째 답
   rank    jsonb,          -- 대장의 가치관 순위
   info    text,           -- 특기로 알아낸 것
@@ -102,7 +102,7 @@ language sql stable set search_path = '' as $$
     from public.starcrew_players z where p_run = 'rehearsal' and z.run = 'rehearsal';
 $$;
 
--- 우리 조원과 출전 횟수. ready: 지금 게임에 들어와 있는 사람(별자리가 있고 입장함)
+-- 우리 조원과 대장으로 나간 횟수. ready: 지금 게임에 들어와 있는 사람(별자리가 있고 입장함)
 create or replace function public.starcrew_team(p_run text, p_team integer, p_round integer)
 returns table (pid text, uid uuid, name text, sign integer, ready boolean, before integer, now integer)
 language sql stable set search_path = '' as $$

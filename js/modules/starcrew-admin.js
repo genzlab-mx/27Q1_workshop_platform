@@ -149,7 +149,7 @@
       const all = Z.people.filter((p) => p.team_no === t.no && p.plays), c = Z.caps.find((x) => x.team_no === t.no && x.pos === 1), co = Z.caps.find((x) => x.team_no === t.no && x.pos === 2);
       return { t, total: all.length, ready: all.filter((p) => p.active).length, online: all.filter((p) => p.online).length, a: round ? Z.answers.find((x) => x.team_no === t.no) : null,
         cap: c && st.phase !== "RESULTS" ? c.pid : null, co: co ? (person(co.pid) || {}).name : null, off: c && !(person(c.pid) || {}).online,
-        members: change ? all.filter((p) => p.active).map((p) => [p.pid, p.name + " · " + signName(p.sign).replace("자리", "") + (p.outs - (c && c.pid === p.pid ? 1 : 0) > 0 ? " (출전함)" : "")]) : [], hidden: (R.hidden || []).includes(t.no), votes: Z.votes[t.no] || 0, clues: id === "case" && st.phase === "MEET" };
+        members: change ? all.filter((p) => p.active).map((p) => [p.pid, p.name + " · " + signName(p.sign).replace("자리", "") + (p.outs - (c && c.pid === p.pid ? 1 : 0) > 0 ? " (이미 나감)" : "")]) : [], hidden: (R.hidden || []).includes(t.no), votes: Z.votes[t.no] || 0, clues: id === "case" && st.phase === "MEET" };
     });
     fill(ui.board, [st.phase, id, data, Z.voted], () => [
       h("div.between", h("h2", "조별 현황"), h("div.sub", st.phase === "VOTE" ? "투표 " + Z.voted + "명" : round ? "제출 " + data.filter((d) => d.a && d.a.sent).length + " / " + data.length + "개 조" : "입장 " + data.reduce((a, d) => a + d.ready, 0) + " / " + data.reduce((a, d) => a + d.total, 0) + "명")),
@@ -185,8 +185,8 @@
     const save = (plan, b) => act("plan", { plan }, b, "미션 순서를 저장했어요"), done = st.round, off = E.MISSIONS.filter((m) => !st.plan.includes(m.id));
     fill(ui.order, [st.plan, st.round, st.phase, st.settings], () => [h("h2", "미션 순서"), h("div.sub", st.plan.length + "라운드 · 약 " + minutes(st) + "분. 시간이 모자라면 미션을 빼세요. 라운드가 조원 수보다 적으면 부대장이 함께 나가요."),
       ...st.plan.map((id, i) => { const m = E.mission(id), lock = i < done || st.phase === "RESULTS", swap = (j) => { const p = st.plan.slice(); [p[i], p[j]] = [p[j], p[i]]; return p; };
-        return h("div.ca-plan", h("b", i + 1 + ". " + m.icon + " " + m.name), h("span.sub", E.ELEMENTS[m.el].icon + " " + E.ELEMENTS[m.el].name), h("div.row-btns", btn(".ghost.small", "↑", (b) => save(swap(i - 1), b), { disabled: lock || i - 1 < done, "aria-label": m.name + " 위로" }), btn(".ghost.small", "↓", (b) => save(swap(i + 1), b), { disabled: lock || i === st.plan.length - 1, "aria-label": m.name + " 아래로" }), btn(".ghost.small", "빼기", (b) => save(st.plan.filter((x) => x !== id), b), { disabled: lock || st.plan.length < 2 }))); }),
-      ...off.map((m) => h("div.ca-plan.off", h("b", m.icon + " " + m.name), h("span.sub", "뺌"), h("div.row-btns", btn(".ghost.small", "넣기", (b) => save([...st.plan, m.id], b), { disabled: st.phase === "RESULTS" }))))]);
+        return h("div.ca-plan", h("b", i + 1 + ". " + m.icon + " " + m.name), h("div.row-btns", btn(".ghost.small", "↑", (b) => save(swap(i - 1), b), { disabled: lock || i - 1 < done, "aria-label": m.name + " 위로" }), btn(".ghost.small", "↓", (b) => save(swap(i + 1), b), { disabled: lock || i === st.plan.length - 1, "aria-label": m.name + " 아래로" }), btn(".ghost.small", "빼기", (b) => save(st.plan.filter((x) => x !== id), b), { disabled: lock || st.plan.length < 2 }))); }),
+      ...off.map((m) => h("div.ca-plan.off", h("b", m.icon + " " + m.name), h("div.row-btns", btn(".ghost.small", "넣기", (b) => save([...st.plan, m.id], b), { disabled: st.phase === "RESULTS" }))))]);
     fill(ui.edit, [st.content, st.plan, st.round, st.phase], () => {
       const c = st.content, field = (v, label, max) => h("input.sel", { type: "text", value: v, maxLength: max, "aria-label": label });
       const block = (id, note, fields, read) => { const m = E.mission(id), at = st.plan.indexOf(id), lock = at >= 0 && (at < st.round - 1 || (at === st.round - 1 && st.phase !== "BRIEF"));
@@ -211,7 +211,7 @@
     const out = Z.people.filter((p) => !p.plays).length;
     fill(ui.whoList, [list, out], () => [...Z.teams.map((t) => {
       const mine = list.filter((p) => p.team_no === t.no);
-      return mine.length ? h("div.ca-group", h("b", t.name), ...mine.map((p) => h("div.ca-person", h("span", h("i.ca-dot" + (p.online ? ".on" : ""), { title: p.online ? "접속 중" : "접속 안 됨" }), p.name, h("small", p.pid)), h("span.sub", (p.online ? "접속" : p.joined ? "끊김" : "미입장") + " · 출전 " + p.outs),
+      return mine.length ? h("div.ca-group", h("b", t.name), ...mine.map((p) => h("div.ca-person", h("span", h("i.ca-dot" + (p.online ? ".on" : ""), { title: p.online ? "접속 중" : "접속 안 됨" }), p.name, h("small", p.pid)), h("span.sub", (p.online ? "접속" : p.joined ? "끊김" : "미입장") + " · 대장 " + p.outs + "번"),
         h("div.row-btns", sel(p.name + "의 별자리", [["", "별자리 없음", true], ...E.SIGNS.map((s, i) => [i, s.icon + "\uFE0E " + s.name])], p.sign == null ? "" : p.sign, (v, s) => { s.blur(); act("sign", { pid: p.pid, sign: Number(v) }, null, p.name + "님의 별자리를 저장했어요"); }), btn(".ghost.small", "기기 해제", async (b) => { if (await ctx.ask(p.name + "님이 다른 휴대폰으로 다시 들어올 수 있게 할까요?", "해제")) act("unlink", { pid: p.pid }, b, "이제 다른 휴대폰으로 들어올 수 있어요"); }, { disabled: !p.joined })))))
         : null;
     }), out ? h("div.sub", "조가 없거나 운영진 조라서 게임에서 빠진 사람 " + out + "명") : null, !list.length ? h("div.empty", "해당하는 참가자가 없어요") : null]);
@@ -236,7 +236,7 @@
   const KINDS = [["다른 조 지목 (회의하면서 고름)", (f) => f.aim], ["엿보기 · 답 두 개 (숫자·선택을 겨루는 4개 미션에서만)", (f) => f.info], ["저절로 적용", (f) => !f.aim && !f.info && !f.own], ["직접 쓰기 (진행자가 말로 진행, 점수는 '점수 직접 고치기'로)", (f) => f.own]];
   function drawSkills(st) {
     fill(ui.skills, [st.skills], () => {
-      const now = st.skills || E.SKILLS;
+      const now = E.SIGNS.map((_, i) => E.skillOf(st.skills, i));
       const rows = E.SIGNS.map((s, i) => {
         const k = now[i], say = h("div.sub");
         const name = h("input.sel", { type: "text", value: k.name, maxLength: 10, "aria-label": s.name + " 특기 이름" });
