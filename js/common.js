@@ -144,6 +144,19 @@ window.WS = (function () {
   const programs = window.WS_PROGRAMS;
   const register = (id, mod) => { modules[id] = mod; };
 
+  // 브라우저에 남은 예전 HTML 은 새 프로그램의 스크립트를 부르지 않아 화면이나 관리 탭이 빠집니다.
+  // 그럴 때는 새 HTML 을 받아 한 번만 다시 엽니다. (1분 안에 되풀이하지 않습니다)
+  document.addEventListener("DOMContentLoaded", async () => {
+    const admin = !!document.getElementById("panel");
+    if (programs.every((p) => modules[p.id] && (!admin || !p.tab || modules[p.id].admin))) return;
+    try {
+      if (Date.now() - Number(sessionStorage.getItem("ws-fresh") || 0) < 60000) return;
+      sessionStorage.setItem("ws-fresh", String(Date.now()));
+      const res = await fetch(location.href.split("#")[0], { cache: "reload" });
+      if (res.ok) location.reload();
+    } catch (e) { /* 다시 열지 못하면 지금 화면을 그대로 씁니다 */ }
+  });
+
   // 한 자리에 프로그램 하나를 띄우고 바꿔 끼웁니다. 모듈에서 오류가 나도 플랫폼은 계속 움직입니다.
   function createHost(surface, el, ctx, fallback) {
     let id = null, part = null, broken = false;

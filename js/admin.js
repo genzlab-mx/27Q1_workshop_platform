@@ -119,8 +119,13 @@
     },
   };
 
+  // 스크립트를 못 받은 프로그램도 탭은 남기고 이유를 적습니다.
+  const missing = {
+    mount(el) { el.append(h("section.glass", h("h2", "이 탭의 파일을 불러오지 못했어요"), h("div.sub", "Ctrl + F5 로 새로고침해 주세요. 다른 탭은 그대로 쓸 수 있습니다."))); },
+    update() {},
+  };
   const tabs = [{ id: "control", label: "메인 관제", part: control }, { id: "roster", label: "명단 · 조", part: window.WSAdminRoster }]
-    .concat(programs.filter((p) => p.tab && modules[p.id] && modules[p.id].admin).map((p) => ({ id: p.id, label: p.label, part: modules[p.id].admin })))
+    .concat(programs.filter((p) => p.tab).map((p) => ({ id: p.id, label: p.label, part: (modules[p.id] && modules[p.id].admin) || missing })))
     .concat({ id: "theme", label: "화면 꾸미기", part: window.WSAdminTheme });
 
   function guard(t, fn) {
@@ -200,8 +205,11 @@
 
   if (demo) enqueue("roster").then(enter);
   else if (!WS.configured) {
-    $("login-err").textContent = "config.js에 Supabase 주소와 공개 키를 먼저 넣어 주세요. (supabase/SETUP.md 참고) 화면만 보려면 주소 뒤에 ?demo=1 을 붙이세요.";
+    $("login-err").textContent = "아직 Supabase가 연결되지 않아 로그인할 수 없고, 관리 탭도 보이지 않아요. (연결 방법: supabase/SETUP.md) 지금은 미리보기로 모든 탭을 볼 수 있습니다.";
     $("login-err").hidden = false;
     $("login-btn").disabled = true;
+    const look = new URL(location.href);
+    look.searchParams.set("demo", "1");
+    $("login-form").append(h("a.btn", { id: "open-demo", href: look.href, style: "display:block;text-align:center;text-decoration:none;margin-top:12px" }, "미리보기로 열기"));
   } else getSession().then((s) => s && window.WSTheme.apply(s.settings && s.settings.theme), () => {});
 })();
