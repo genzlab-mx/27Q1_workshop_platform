@@ -1,0 +1,260 @@
+// starcrew-admin: 별자리 원정대의 관리 탭 (진행 · 미션 · 참가자 · 설정)
+(function () {
+  const WS = window.WS, E = window.StarcrewEngine;
+  const { h } = WS;
+  const clock = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+  const signName = (i) => (i == null ? "별자리 없음" : E.SIGNS[i].name);
+  let ctx = null, Z = null, ui = {}, offset = 0, view = "play", filter = "", asking = false, failed = false;
+
+  const active = () => ctx.session.program === "starcrew";
+  function take(out) { if (out && out.starcrew) { Z = out.starcrew; offset = Z.now - Date.now(); } return out; }
+  async function act(name, extra, button, done) {
+    const out = take(await ctx.api("starcrew_" + name, extra || {}, button));
+    paint();
+    if (out && done) ctx.toast(done);
+    return out;
+  }
+  // 조용히 다시 읽기. 리허설에서는 가짜 참가자들도 함께 움직입니다.
+  async function refresh() {
+    if (asking) return;
+    asking = true;
+    const bots = Z && Z.run === "rehearsal" && ["LOBBY", "RULES", "BRIEF", "MEET", "VOTE"].includes(Z.state.phase);
+    try { take(await ctx.request(bots ? "starcrew_bots" : "starcrew_view", {})); failed = false; paint(); }
+    catch (e) { failed = e.message; paint(); }
+    asking = false;
+  }
+
+  const btn = (cls, label, fn, props) => h("button.btn" + cls, Object.assign({ type: "button", onclick: (e) => fn(e.currentTarget) }, props), label);
+  const sel = (label, options, value, fn) => h("select.sel", { "aria-label": label, onchange: (e) => fn(e.target.value, e.target) }, ...options.map(([v, t, off]) => h("option", { value: v, selected: String(v) === String(value), disabled: !!off }, t)));
+  // 내용이 같거나, 그 안에서 고르거나 적는 중이면 다시 그리지 않습니다.
+  function fill(node, data, make) {
+    const sig = JSON.stringify(data);
+    if (node._sig === sig) return;
+    const a = document.activeElement;
+    if (node._sig && a && node.contains(a) && /^(SELECT|INPUT|TEXTAREA)$/.test(a.tagName) && a.type !== "checkbox" && node._form) return;
+    node._sig = sig;
+    node.replaceChildren(...[].concat(make()).filter(Boolean));
+  }
+  const forced = (node) => { node._sig = null; };
+
+  function mount(el, c) {
+    ctx = c;
+    ui.err = h("section.glass.err", { hidden: true });
+    ui.head = h("section.glass");
+    ui.seg = h("div.seg", ...[["play", "진행"], ["plan", "미션"], ["people", "참가자"], ["set", "설정 · 마무리"]].map(([id, t]) => {
+      const b = h("button", { type: "button", onclick: () => { view = id; paint(); } }, t);
+      b.dataset.view = id;
+      return b;
+    }));
+    ["play", "plan", "people", "set"].forEach((k) => { ui[k] = h("div.ca"); });
+    ui.board = h("section.glass.right"); ui.rank = h("section.glass.left"); ui.rank._form = ui.board._form = true;
+    ui.play.append(h("div.cols", ui.board, ui.rank));
+    ui.order = h("section.glass"); ui.edit = h("section.glass.right"); ui.edit._form = true;
+    ui.plan.append(h("div.cols", h("div.left", ui.order), ui.edit));
+    ui.who = h("section.glass"); ui.whoList = h("div.ca-people"); ui.whoList._form = true;
+    ui.paste = h("textarea", { rows: 4, spellcheck: false, "aria-label": "별자리 붙여 넣기", placeholder: "gildong.hong, 사자자리\nyounghee.kim, 8/30" });
+    ui.who.append(h("div.between", h("div", h("h2", "참가자"), h("div.sub", "별자리가 없는 사람은 휴대폰에서 직접 고르게 됩니다.")),
+      h("input.sel.ca-find", { type: "search", placeholder: "이름이나 조 찾기", "aria-label": "이름이나 조 찾기", oninput: (e) => { filter = e.target.value.trim(); paint(); } })),
+      h("details", h("summary", "별자리 한꺼번에 넣기"), h("div.stack", h("div.sub", "한 줄에 한 명씩 Knox ID와 별자리를 적거나 엑셀에서 두 칸을 복사해 붙여 넣으세요. '사자자리', '사자', '8/1' 모두 됩니다."), ui.paste, btn("", "별자리 넣기", pasteSigns))), ui.whoList);
+    ui.people.append(ui.who);
+    ui.conf = h("section.glass"); ui.test = h("section.glass"); ui.end = h("section.glass"); ui.conf._form = true;
+    ui.set.append(h("div.cols", h("div.left", ui.conf), h("div.left", ui.test, ui.end)));
+    el.append(ui.err, ui.head, ui.seg, ui.play, ui.plan, ui.people, ui.set);
+    refresh();
+    let n = 0;
+    setInterval(() => { // 게임 중에는 2초마다
+      const t = ui.head.querySelector("[data-timer]");
+      if (t && Z) { const ms = left(); t.textContent = clock(ms); t.classList.toggle("soon", ms <= 10000); }
+      if (++n % 8 === 0 && !document.hidden && Z && active() && el.offsetParent) refresh();
+    }, 250);
+  }
+  const left = () => { const t = Z.state.timer; return t.left != null ? t.left : t.ends != null ? t.ends - Date.now() - offset : 0; };
+
+  function update(c) {
+    ctx = c;
+    const pub = (c.session.module_state || {}).starcrew;
+    if (Z && pub && (pub.tick !== Z.state.tick || pub.run !== Z.run)) refresh(); // 다른 진행자가 조작함
+    paint();
+  }
+
+  function nextLabel(st) {
+    const m = st.round ? E.missionNow(st) : null, more = st.round < st.plan.length, list = E.awardList(st);
+    switch (st.phase) {
+      case "LOBBY": return "규칙 · 작전 짜기로";
+      case "RULES": return "1라운드 미션 소개";
+      case "BRIEF": return "회의 시작";
+      case "MEET": return m.info ? "특기 시간으로" : m.id === "excuse" ? "변명 투표 시작" : "결과 공개";
+      case "SKILL": case "VOTE": return "결과 공개";
+      case "REVEAL": return more ? st.round + 1 + "라운드 미션 소개" : "시상으로";
+      default: return st.award < list.length ? E.AWARD_NAMES[list[st.award]] + " 공개" : "끝";
+    }
+  }
+
+  function paint() {
+    ui.err.hidden = !failed && !!Z;
+    ui.err.textContent = failed ? (/admin_starcrew|starcrew_/.test(failed) && !/다른 진행자/.test(failed) ? "게임 DB가 아직 없어요. Supabase SQL Editor에서 supabase/modules/starcrew.sql을 실행해 주세요.\n(" + failed + ")" : failed) : "게임 정보를 불러오는 중…";
+    [ui.head, ui.seg].forEach((x) => { x.hidden = !Z; });
+    ["play", "plan", "people", "set"].forEach((k) => { ui[k].hidden = !Z || view !== k; });
+    if (!Z) return;
+    ui.seg.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.view === view)));
+    const st = Z.state;
+    drawHead(st, st.r[st.round] || {});
+    if (view === "play") { drawBoard(st, st.r[st.round] || {}); drawRank(st); }
+    if (view === "plan") drawPlan(st);
+    if (view === "people") drawPeople();
+    if (view === "set") drawSettings(st);
+  }
+
+  // ── 진행 ──
+  function drawHead(st, R) {
+    const m = st.round && !["RESULTS"].includes(st.phase) ? E.missionNow(st) : null;
+    fill(ui.head, [Z.run, st.phase, st.round, st.plan, st.settings, st.timer, st.award, active(), Z.caseAnswer, R.hint, R.truth, Z.surveyed], () => {
+      const timer = ["MEET", "SKILL", "VOTE"].includes(st.phase), paused = st.timer.left != null;
+      return [
+        Z.run === "rehearsal" ? h("div.sub.warn", h("b", "리허설 중"), " · 가짜 참가자 100명이에요. 실제 참가자와 점수에는 영향이 없습니다. 끝나면 '설정 · 마무리'에서 리허설을 끝내 주세요.") : null,
+        active() ? null : h("div.between.sub.warn", h("span", "지금 다른 프로그램이 진행 중이라 참가자에게 게임이 보이지 않아요."), btn(".coral", "모든 화면에 게임 띄우기", (b) => ctx.api("set_program", { program: "starcrew" }, b))),
+        h("div.between", h("div", h("div.ca-phase", (m ? st.round + "/" + st.plan.length + " " + m.icon + " " + m.name + " · " : "") + E.PHASES[st.phase] + (st.phase === "RESULTS" ? " " + st.award + "/" + E.awardList(st).length : "")),
+          h("div.sub", !m ? (st.phase === "LOBBY" && st.plan.includes("hundred") ? "우리 100명 설문 답 " + Z.surveyed + "명" : "") : m.id === "hundred" ? "정답 " + (R.truth == null ? "은 회의를 시작할 때 정해져요 (설문 답 " + Z.surveyed + "명)" : R.truth + "명 / " + R.n + "명") + " · 진행자만 보세요" : Z.caseAnswer ? "정답: " + Z.caseAnswer + " · 진행자만 보세요" : m.rule)),
+        timer ? h("div.ca-timer", { "data-timer": "1" }, clock(left())) : null),
+        timer ? h("div.row-btns", btn(".ghost", paused ? "▶ 이어서" : "⏸ 일시정지", (b) => act("timer", { do: paused ? "resume" : "pause" }, b)), btn(".ghost", "+30초", (b) => act("timer", { do: "add" }, b)), btn(".ghost", "즉시 종료", (b) => act("timer", { do: "end" }, b)),
+          m && m.id === "case" && st.phase === "MEET" ? btn(".ghost", R.hint ? "힌트 숨기기" : "💡 힌트 보여 주기", (b) => act("hint", {}, b)) : null) : null,
+        h("div.ca-move", btn(".ghost", "← 이전 단계", async (b) => {
+          if (["MEET", "REVEAL"].includes(st.phase) && !(await ctx.ask(st.phase === "MEET" ? "미션 소개로 돌아가면 이번 라운드에 낸 답이 지워져요. 돌아갈까요?" : "결과를 취소하고 30초 동안 답을 고칠 수 있게 할까요?", "돌아가기"))) return;
+          act("prev", {}, b);
+        }, { disabled: st.phase === "LOBBY" }), btn(".coral.ca-next", nextLabel(st) + " →", (b) => next(b), { disabled: st.phase === "RESULTS" && st.award >= E.awardList(st).length })),
+      ];
+    });
+  }
+  async function next(b) {
+    const st = Z.state, R = st.r[st.round] || {};
+    if (st.phase === "LOBBY") {
+      const none = Z.people.filter((p) => p.plays && !p.active).length;
+      if (Z.run === "live" && none && !(await ctx.ask("아직 들어오지 않았거나 별자리를 고르지 않은 사람이 " + none + "명 있어요.\n그래도 시작할까요? (늦게 들어와도 다음 라운드부터 함께할 수 있어요)", "시작하기"))) return;
+    }
+    if (st.phase === "BRIEF") {
+      const none = Z.teams.filter((t) => !Z.caps.some((c) => c.team_no === t.no)).length;
+      if (none && !(await ctx.ask("대장을 정하지 않은 조가 " + none + "곳 있어요.\n지금 시작하면 자동으로 정해져요.", "회의 시작"))) return;
+    }
+    if (st.phase === "MEET" && left() > 0) {
+      const none = (R.nos || []).filter((no) => !Z.answers.some((a) => a.team_no === no && a.sent)).length;
+      if (none && !(await ctx.ask("아직 " + none + "개 조가 답을 내지 않았고 시간이 남아 있어요.\n지금 마감할까요?", "마감하기"))) return;
+    }
+    act("next", {}, b);
+  }
+
+  function drawBoard(st, R) {
+    const round = ["MEET", "SKILL", "VOTE", "REVEAL"].includes(st.phase), change = ["BRIEF", "MEET", "SKILL"].includes(st.phase), write = ["MEET", "SKILL"].includes(st.phase);
+    const id = st.round ? E.missionNow(st).id : null, person = (pid) => Z.people.find((p) => p.pid === pid);
+    const data = Z.teams.map((t) => {
+      const all = Z.people.filter((p) => p.team_no === t.no && p.plays), c = Z.caps.find((x) => x.team_no === t.no && x.pos === 1), co = Z.caps.find((x) => x.team_no === t.no && x.pos === 2);
+      return { t, total: all.length, ready: all.filter((p) => p.active).length, online: all.filter((p) => p.online).length, a: round ? Z.answers.find((x) => x.team_no === t.no) : null,
+        cap: c && st.phase !== "RESULTS" ? c.pid : null, co: co ? (person(co.pid) || {}).name : null, off: c && !(person(c.pid) || {}).online,
+        members: change ? all.filter((p) => p.active).map((p) => [p.pid, p.name + " · " + signName(p.sign).replace("자리", "") + (p.outs - (c && c.pid === p.pid ? 1 : 0) > 0 ? " (출전함)" : "")]) : [], hidden: (R.hidden || []).includes(t.no), votes: Z.votes[t.no] || 0, clues: id === "case" && st.phase === "MEET" };
+    });
+    fill(ui.board, [st.phase, id, data, Z.voted], () => [
+      h("div.between", h("h2", "조별 현황"), h("div.sub", st.phase === "VOTE" ? "투표 " + Z.voted + "명" : round ? "제출 " + data.filter((d) => d.a && d.a.sent).length + " / " + data.length + "개 조" : "입장 " + data.reduce((a, d) => a + d.ready, 0) + " / " + data.reduce((a, d) => a + d.total, 0) + "명")),
+      data.length ? h("div.ca-board", ...data.map((d) => h("div.ca-team" + ((d.a && d.a.sent) || (!round && d.ready === d.total) ? ".on" : ""),
+        h("div.between", h("b", d.t.name), h("span.sub", "접속 " + d.online + " · 입장 " + d.ready + "/" + d.total)),
+        change ? h("label.sub", "대장" + (d.co ? " (부대장 " + d.co + ")" : "") + (d.cap && d.off && Z.run === "live" ? " · 접속 안 됨" : ""), sel(d.t.name + " 대장", [["", "아직 없음", true], ...d.members], d.cap || "", (v, s) => { s.blur(); act("captain", { team_no: d.t.no, pid: v }, null, d.t.name + " 대장을 바꿨어요"); })) : null,
+        round ? h("div.ca-sent", d.a && d.a.sent ? "● " + d.a.text + (d.a.proxy ? " (대리)" : "") : d.a && d.a.ranked ? "○ 순위 정함 · 답 기다리는 중" : "○ 미제출") : null,
+        id === "excuse" && round && d.a && d.a.sent ? h("div.row-btns", ["VOTE", "REVEAL"].includes(st.phase) ? h("span.sub", d.votes + "표") : null, btn(".ghost.small", d.hidden ? "숨김 · 다시 보이기" : "이 변명 숨기기", (b) => act("hide", { team_no: d.t.no, on: !d.hidden }, b))) : null,
+        write ? h("div.row-btns", btn(".ghost.small", "답 대신 입력", () => proxy(d, id, st)), d.clues ? btn(".ghost.small", "단서 다시 나누기", (b) => act("redeal", { team_no: d.t.no }, b, d.t.name + "에서 지금 접속한 사람에게 단서를 다시 나눴어요")) : null) : null))) : h("div.empty", "명단에 조가 없어요. '명단 · 조' 탭에서 먼저 조를 나눠 주세요."),
+    ]);
+  }
+  async function proxy(d, id, st) {
+    const c = st.content, k = E.CASES[c.case.pick], list = id === "values" || id === "island" ? c[id].items : id === "case" ? k.people : null;
+    const v = await ctx.askText(d.t.name + "의 답을 적어 주세요.\n" + E.PROXY[id] + (list ? "\n" + list.map((x, i) => i + 1 + " " + x).join(", ") : ""), "", 80);
+    if (v != null) act("answer", { team_no: d.t.no, text: v }, null, d.t.name + "의 답을 넣었어요");
+  }
+
+  function drawRank(st) {
+    fill(ui.rank, [Z.ranking, st.adjust, st.r[st.round] && st.r[st.round].results], () => {
+      const name = (no) => (Z.teams.find((t) => t.no === no) || {}).name || no + "조";
+      const team = h("select.sel", { "aria-label": "조" }, ...Z.teams.map((t) => h("option", { value: t.no }, t.name)));
+      const pts = h("input.sel", { type: "number", placeholder: "예: -10", "aria-label": "더하거나 뺄 점수" }), why = h("input.sel", { type: "text", maxLength: 60, placeholder: "사유", "aria-label": "사유" });
+      return [h("h2", "팀 점수"), h("div.ca-rank", ...Z.ranking.map((r) => h("div", h("span", r.rank + "위"), h("b", r.name), h("em", r.score + "점")))),
+        h("details", h("summary", "점수 직접 고치기" + (st.adjust.length ? " (" + st.adjust.length + "건)" : "")), h("div.stack", h("div.ca-adjust", team, pts, why),
+          btn(".small", "점수 반영", async (b) => { if (await act("adjust", { team_no: Number(team.value), points: pts.value === "" ? null : Number(pts.value), reason: why.value }, b, "점수를 고쳤어요")) { document.activeElement.blur(); forced(ui.rank); paint(); } }),
+          ...st.adjust.map((a) => h("div.between.sub", h("span", name(a.team_no) + " " + (a.points > 0 ? "+" : "") + a.points + "점 · " + a.reason), btn(".ghost.small", "취소", (b) => act("adjust_delete", { at: a.at }, b))))))];
+    });
+  }
+
+  // ── 미션 ──
+  const minutes = (st) => Math.round((600 + st.plan.reduce((a, id) => { const m = E.mission(id); return a + 90 + st.settings.meet + m.extra + (m.info ? st.settings.skill : 0) + (id === "excuse" ? st.settings.vote : 0); }, 0)) / 60);
+  function drawPlan(st) {
+    const save = (plan, b) => act("plan", { plan }, b, "미션 순서를 저장했어요"), done = st.round, off = E.MISSIONS.filter((m) => !st.plan.includes(m.id));
+    fill(ui.order, [st.plan, st.round, st.phase, st.settings], () => [h("h2", "미션 순서"), h("div.sub", st.plan.length + "라운드 · 약 " + minutes(st) + "분. 시간이 모자라면 미션을 빼세요. 라운드가 조원 수보다 적으면 부대장이 함께 나가요."),
+      ...st.plan.map((id, i) => { const m = E.mission(id), lock = i < done || st.phase === "RESULTS", swap = (j) => { const p = st.plan.slice(); [p[i], p[j]] = [p[j], p[i]]; return p; };
+        return h("div.ca-plan", h("b", i + 1 + ". " + m.icon + " " + m.name), h("span.sub", E.ELEMENTS[m.el].icon + " " + E.ELEMENTS[m.el].name), h("div.row-btns", btn(".ghost.small", "↑", (b) => save(swap(i - 1), b), { disabled: lock || i - 1 < done, "aria-label": m.name + " 위로" }), btn(".ghost.small", "↓", (b) => save(swap(i + 1), b), { disabled: lock || i === st.plan.length - 1, "aria-label": m.name + " 아래로" }), btn(".ghost.small", "빼기", (b) => save(st.plan.filter((x) => x !== id), b), { disabled: lock || st.plan.length < 2 }))); }),
+      ...off.map((m) => h("div.ca-plan.off", h("b", m.icon + " " + m.name), h("span.sub", "뺌"), h("div.row-btns", btn(".ghost.small", "넣기", (b) => save([...st.plan, m.id], b), { disabled: st.phase === "RESULTS" }))))]);
+    fill(ui.edit, [st.content, st.plan, st.round, st.phase], () => {
+      const c = st.content, field = (v, label, max) => h("input.sel", { type: "text", value: v, maxLength: max, "aria-label": label });
+      const block = (id, note, fields, read) => { const m = E.mission(id), at = st.plan.indexOf(id), lock = at >= 0 && (at < st.round - 1 || (at === st.round - 1 && st.phase !== "BRIEF"));
+        return h("div.ca-edit", h("h3", m.icon + " " + m.name), h("div.sub", note), h("div.ca-form", ...fields), btn(".small", lock ? "이미 진행했어요" : "저장", async (b) => {
+          const content = read();
+          if (id === "hundred" && Z.surveyed && content.questions.join() !== c.hundred.questions.join() && !(await ctx.ask("질문을 바꾸면 이미 받은 설문 답 " + Z.surveyed + "개가 지워지고 다시 답하게 됩니다. 바꿀까요?", "바꾸기"))) return;
+          if (await act("content", { id, content }, b, m.name + " 내용을 저장했어요")) { forced(ui.edit); paint(); }
+        }, { disabled: lock })); };
+      const qs = c.hundred.questions.map((x, i) => field(x, "설문 " + (i + 1), 40)), vs = c.values.items.map((x, i) => field(x, "가치관 " + (i + 1), 14)), is = c.island.items.map((x, i) => field(x, "물건 " + (i + 1), 14));
+      const s = field(c.excuse.situation, "상황", 50), ws = c.excuse.words.map((x, i) => field(x, "단어 " + (i + 1), 10));
+      let pick = c.hundred.pick, file = c.case.pick;
+      return [h("h2", "미션 내용"), block("hundred", "입장할 때 세 가지를 모두 물어보고, 아래에서 고른 하나만 문제로 냅니다. '네 / 아니요'로 답할 수 있게 적어 주세요.", [...qs, h("label.sub", "문제로 낼 질문", sel("문제로 낼 질문", [0, 1, 2].map((i) => [i, i + 1 + "번 질문"]), pick, (v) => { pick = Number(v); }))], () => ({ questions: qs.map((x) => x.value), pick })),
+        block("values", "대장이 중요한 순서를 매길 5가지", vs, () => ({ items: vs.map((x) => x.value) })), block("island", "무인도에 가져갈 물건 6가지", is, () => ({ items: is.map((x) => x.value) })),
+        block("excuse", "상황과 꼭 넣어야 할 단어 2개", [s, ...ws], () => ({ situation: s.value, words: ws.map((x) => x.value) })),
+        block("case", "사건 3개 가운데 하나를 고르세요. 모두 단서 8개를 다 써야 풀리는 어려운 사건입니다. 막히는 조가 많으면 진행 중에 힌트를 띄울 수 있어요.", [h("label.sub", "사건", sel("사건", E.CASES.map((x, i) => [i, x.title]), file, (v) => { file = Number(v); }))], () => ({ pick: file }))];
+    });
+  }
+
+  // ── 참가자 ──
+  function drawPeople() {
+    const list = Z.people.filter((p) => p.plays && (!filter || p.name.includes(filter) || p.pid.includes(filter.toLowerCase()) || ((Z.teams.find((t) => t.no === p.team_no) || {}).name || "").includes(filter)));
+    const out = Z.people.filter((p) => !p.plays).length;
+    fill(ui.whoList, [list, out], () => [...Z.teams.map((t) => {
+      const mine = list.filter((p) => p.team_no === t.no);
+      return mine.length ? h("div.ca-group", h("b", t.name), ...mine.map((p) => h("div.ca-person", h("span", h("i.ca-dot" + (p.online ? ".on" : ""), { title: p.online ? "접속 중" : "접속 안 됨" }), p.name, h("small", p.pid)), h("span.sub", (p.online ? "접속" : p.joined ? "끊김" : "미입장") + " · 출전 " + p.outs),
+        h("div.row-btns", sel(p.name + "의 별자리", [["", "별자리 없음", true], ...E.SIGNS.map((s, i) => [i, s.icon + "\uFE0E " + s.name])], p.sign == null ? "" : p.sign, (v, s) => { s.blur(); act("sign", { pid: p.pid, sign: Number(v) }, null, p.name + "님의 별자리를 저장했어요"); }), btn(".ghost.small", "기기 해제", async (b) => { if (await ctx.ask(p.name + "님이 다른 휴대폰으로 다시 들어올 수 있게 할까요?", "해제")) act("unlink", { pid: p.pid }, b, "이제 다른 휴대폰으로 들어올 수 있어요"); }, { disabled: !p.joined })))))
+        : null;
+    }), out ? h("div.sub", "조가 없거나 운영진 조라서 게임에서 빠진 사람 " + out + "명") : null, !list.length ? h("div.empty", "해당하는 참가자가 없어요") : null]);
+  }
+  // [{knox_id, text}] 를 별자리로 바꾸어 저장합니다. 명단 올리기의 네 번째 칸도 이리로 옵니다.
+  async function saveSigns(list, c, button) {
+    const rows = [], bad = [];
+    list.forEach((x) => { const sign = E.parseSign(x.text); if (sign == null) bad.push(x.knox_id + " '" + x.text + "'"); else rows.push({ pid: x.knox_id, sign }); });
+    let saved = 0;
+    if (rows.length) { const out = take(await c.api("starcrew_signs", { rows }, button)); if (!out) return false; saved = out.saved; if (Z && ui.head) paint(); }
+    const lost = rows.length - saved;
+    c.toast("별자리 " + saved + "명 저장" + (lost ? " · 명단에 없는 사람 " + lost + "명" : "") + (bad.length ? " · 읽지 못함 " + bad.length + "명: " + bad.slice(0, 3).join(", ") : ""));
+    return true;
+  }
+  async function pasteSigns(b) {
+    const list = ui.paste.value.split(/\r?\n/).filter((x) => x.trim()).map((x) => { const c = x.split(x.includes("\t") ? "\t" : ","); return { knox_id: c[0].trim().toLowerCase(), text: (c[c.length - 1] || "").trim() }; });
+    if (!list.length) return ctx.toast("'Knox ID, 별자리' 형식으로 붙여 넣어 주세요");
+    if (await saveSigns(list, ctx, b)) ui.paste.value = "";
+  }
+
+  // ── 설정 · 마무리 ──
+  function drawSettings(st) {
+    fill(ui.conf, st.settings, () => {
+      const s = st.settings, num = (label, v) => { const i = h("input.sel", { type: "number", value: v }); return [h("label.sub", label, i), i]; };
+      const [a, meet] = num("회의 시간(초)", s.meet), [b, skill] = num("특기 시간(초)", s.skill), [c, vote] = num("변명 투표 시간(초)", s.vote);
+      const sound = h("input", { type: "checkbox", checked: s.sound }), staff = h("input", { type: "checkbox", checked: s.staff });
+      return [h("h2", "설정"), h("div.ca-form", a, b, c), h("label.check", sound, "발표 화면 효과음"), h("label.check", staff, "운영진 조도 게임에 참가"),
+        btn("", "설정 저장", async (x) => { if (await act("settings", { settings: { meet: meet.value, skill: skill.value, vote: vote.value, sound: sound.checked, staff: staff.checked } }, x, "설정을 저장했어요")) { forced(ui.conf); paint(); } }),
+        h("div.sub", "시간은 다음 단계부터 적용돼요. 간식 실종 사건은 회의가 2분, 비밀 협상은 1분 더 길어요. 지금 설정이면 약 " + minutes(st) + "분이 걸려요.")];
+    });
+    fill(ui.test, Z.run, () => (Z.run === "rehearsal"
+      ? [h("h2", "리허설"), h("div.sub", "가짜 참가자들이 알아서 답을 냅니다. 관리 화면을 열어 둔 동안만 움직여요. 휴대폰으로 출석하면 가짜 참가자 한 명의 역할을 맡아 볼 수 있어요."), h("div.row-btns", btn(".coral", "리허설 끝내기", async (b) => { if (await ctx.ask("리허설 자료를 지우고 실제 게임으로 돌아갈까요?\n리허설에서 고친 미션과 설정은 남아요.", "끝내기")) act("rehearsal_stop", {}, b, "실제 게임으로 돌아왔어요"); }),
+        btn(".ghost", "리허설 처음부터", async (b) => { if (await ctx.ask("리허설을 처음부터 다시 할까요?", "다시 하기")) act("rehearsal_start", {}, b, "리허설을 새로 시작했어요"); }))]
+      : [h("h2", "리허설"), h("div.sub", "가짜 참가자 100명, 13개 조로 처음부터 시상까지 해 봅니다. 실제 자료와 섞이지 않아요."), h("div.row-btns", btn("", "리허설 시작", async (b) => { if (await ctx.ask("모든 화면을 리허설로 바꿀까요?\n실제 게임이 진행 중이었다면 리허설을 끝낸 뒤 이어서 할 수 있어요.", "시작")) act("rehearsal_start", {}, b, "리허설을 시작했어요"); }))]));
+    fill(ui.end, [st.phase, Z.run], () => [h("h2", "마무리"),
+      h("div.row-btns", btn(".ghost", "결과 CSV 받기", async (b) => { const out = await act("results", {}, b); if (out) WS.csv("별자리원정대_결과.csv", out.table); }, { disabled: st.phase !== "RESULTS" }), btn(".ghost", "게임 처음부터", async (b) => {
+        if (await ctx.ask("점수와 답을 모두 지우고 입장 단계로 돌아갈까요?\n별자리, 설문, 미션 내용은 그대로 남아요.", "처음부터")) act("restart", {}, b, "처음으로 돌아왔어요"); })),
+      h("div.sub", "결과 CSV는 시상 단계에서 받을 수 있어요."),
+      h("div.between", h("div", h("div.h", "게임 정보 모두 삭제"), h("div.sub", "별자리, 설문, 답과 점수를 영구 삭제해요. 명단과 석식·우수팀 투표는 남습니다.")), btn(".danger", "삭제", async (b) => {
+        if (!(await ctx.ask("모든 참가자의 별자리, 설문, 점수를 영구 삭제할까요?\n결과 CSV가 필요하면 먼저 받아 주세요.", "계속"))) return;
+        if (await ctx.ask("정말 삭제할까요? 되돌릴 수 없어요.", "영구 삭제")) act("wipe", {}, b, "게임 정보를 모두 지웠어요");
+      }))]);
+  }
+
+  window.StarcrewAdmin = { mount, update, onRoster: saveSigns };
+})();

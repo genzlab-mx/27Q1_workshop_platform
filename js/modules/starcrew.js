@@ -1,0 +1,498 @@
+// starcrew: 아이스브레이킹 「별자리 원정대」의 휴대폰 화면과 발표 화면
+//   규칙 starcrew-engine.js · 관리 탭 starcrew-admin.js · 미리보기 서버 starcrew-demo.js
+(function () {
+  const WS = window.WS, E = window.StarcrewEngine;
+  const { h, store } = WS;
+  const STAGE = [900, 2800, 4600, 7200];              // 답 → 결정 점수 → 합계 → 순위가 나오는 시간(ms)
+  const signed = (n) => (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n);
+  const clock = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+  const face = (sign, cls) => (sign == null ? h("span.cf.none" + (cls || ""), "?") : h("img.cf" + (cls || ""), { src: "assets/starcrew/" + E.SIGNS[sign].id + ".svg", alt: E.SIGNS[sign].name, draggable: false }));
+  const elTag = (i, text) => h("span.cel.e" + i, E.ELEMENTS[i].icon + " " + (text || E.ELEMENTS[i].name));
+  const strong = (sign, m) => sign === 5 || E.elementOf(sign) === m.el; // 이 별자리에게 유리한 미션인지
+  const nameOf = (pub, no) => (pub.teams.find((t) => t.no === no) || {}).name || no + "조";
+  const day = (k) => Math.floor(k / 100) + "." + (k % 100);
+  const theme = (on) => document.documentElement.classList.toggle("starcrew-on", on);
+
+  // 서버 시각과의 차이. 휴대폰 시계가 틀려도 모두 같은 시간을 봅니다.
+  let offset = 0, best = Infinity;
+  function sync(serverNow, sentAt) {
+    const trip = Date.now() - sentAt;
+    if (!serverNow || trip > best + 50) return;
+    best = Math.min(best, trip);
+    offset = serverNow + trip / 2 - Date.now();
+  }
+  const now = () => Date.now() + offset;
+  const remain = (pub) => (pub.left != null ? pub.left : pub.ends != null ? pub.ends - now() : 0);
+  const pubOf = (ctx) => (ctx.session.module_state || {}).starcrew || null;
+
+  // ═════════════ 휴대폰 ═════════════
+  let P = null;
+  function token() {
+    let t = store.get("starcrew-token");
+    if (!t) {
+      t = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+      store.set("starcrew-token", t);
+    }
+    return t;
+  }
+  const phone = {
+    mount(el, ctx) {
+      theme(true);
+      best = Infinity;
+      const mine = (P = { el, ctx, me: null, key: null, sig: null, form: {}, alive: true, busy: false, token: P ? P.token : token(), last: 0, wait: 0, buzzed: null });
+      mine.tick = setInterval(() => tick(mine), 250);
+      el.onfocusout = () => { mine.hold = Date.now() + 500; }; // 입력칸에서 나오며 누른 버튼이 사라지지 않게 잠깐 기다립니다
+    },
+    update(ctx) {
+      const pub = pubOf(ctx);
+      const k = pub && [pub.run, pub.tick, pub.phase, ctx.session.roster_rev, ctx.me.knox_id].join("|");
+      if (k !== P.key) {
+        const first = P.key === null;
+        P.key = k;
+        P.stale = true;
+        // 100명이 같은 순간에 몰리지 않게 조금씩 나누어 읽습니다
+        P.wait = Date.now() + (first ? 0 : Math.random() * 600);
+      }
+      draw(P);
+    },
+    unmount() { P.alive = false; clearInterval(P.tick); P.el.onfocusout = null; theme(false); },
+  };
+  function tick(p) {
+    const pub = pubOf(p.ctx);
+    if (!p.alive || !pub || document.hidden) return;
+    const every = pub.phase === "BRIEF" || pub.phase === "MEET" ? 5000 : 15000;
+    if (!p.loading && Date.now() > p.wait && (p.stale || Date.now() - p.last > every)) read(p);
+    const t = p.el.querySelector("[data-timer]");
+    if (t) { const ms = remain(pub); t.textContent = clock(ms); t.classList.toggle("soon", ms <= 10000); }
+    draw(p);
+  }
+  async function read(p) {
+    const asked = p.key, sent = Date.now();
+    p.loading = true;
+    p.stale = false;
+    try {
+      const me = await p.ctx.rpc("wc_starcrew_me", { p_knox_id: p.ctx.me.knox_id, p_token: p.token });
+      if (!p.alive) return;
+      sync(me.now, sent);
+      if (p.key !== asked) p.stale = true;
+      else { p.me = me; p.meKey = asked; }
+    } catch (e) { p.stale = true; p.wait = Date.now() + 2500; }
+    p.loading = false;
+    p.last = Date.now();
+    if (p.alive) draw(p);
+  }
+  async function send(p, name, args, done) {
+    if (p.busy) return;
+    if (document.activeElement && p.el.contains(document.activeElement)) document.activeElement.blur();
+    p.busy = true;
+    p.hold = 0;
+    draw(p);
+    try {
+      const asked = p.key;
+      const me = await p.ctx.rpc("wc_starcrew_" + name, Object.assign({ p_knox_id: p.ctx.me.knox_id, p_token: p.token }, args));
+      if (p.key === asked) { p.me = me; p.meKey = asked; }
+      if (done) done();
+    } catch (e) { p.ctx.toast(e.message); p.stale = true; }
+    p.busy = false;
+    if (p.alive) draw(p);
+  }
+  const act = (p, pub, name, args, done) => send(p, name, Object.assign({ p_round: pub.round }, args), done);
+
+  const fold = (...kids) => h("div.stack.gap", ...kids);
+  const box = (...kids) => h("div.cc", ...kids);
+  const say = (title, text) => box(h("div.c-star", "✦"), h("div.c-title", title), text && h("p.c-sub", text));
+
+  function draw(p) {
+    const pub = pubOf(p.ctx), me = p.me;
+    const open = !!pub && ["MEET", "SKILL", "VOTE"].includes(pub.phase) && remain(pub) > 0;
+    const shown = !!pub && !!pub.at && now() > pub.at + STAGE[2] + 800;
+    const scene = pub ? pub.run + pub.phase + pub.round + open : "";
+    // 바뀐 것이 있을 때만, 글을 적는 중이 아닐 때만 다시 그립니다. 키보드가 닫히거나 글자가 날아가지 않습니다.
+    const a = document.activeElement, typing = a && p.el.contains(a) && /^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName);
+    if (p.scene === scene && (typing || Date.now() < (p.hold || 0))) return;
+    if (pub && p.round !== pub.run + pub.round) { p.round = pub.run + pub.round; p.form = {}; }
+    const { now: _, ...rest } = me || {};
+    const sig = JSON.stringify([pub, rest, p.form, p.busy, open, shown, p.meKey === p.key]);
+    if (sig === p.sig) return;
+    p.sig = sig;
+    const y = scrollY, page = pub && pub.phase + pub.round;
+    p.scene = scene;
+    p.el.replaceChildren(screenOf(p, pub, me, { open, shown }));
+    if (p.page !== page) { p.page = page; scrollTo(0, 0); } else scrollTo(0, y);
+  }
+
+  function screenOf(p, pub, me, is) {
+    const alone = (title, text) => fold(say(title, text));
+    if (!pub || !me) return alone("별자리 원정대", "게임을 준비하고 있어요.\n잠시만 기다려 주세요.");
+    if (me.status === "noteam") return alone("조 배정을 기다리고 있어요", "진행자가 조를 정해 주면\n자동으로 시작돼요.");
+    if (me.status === "staff") return alone("운영진은 응원해 주세요", "이번 게임은 참가자 조끼리 진행해요.\n앞쪽 화면을 봐 주세요!");
+    if (me.status === "blocked") return alone("다른 휴대폰에서 참여 중이에요", "이 Knox ID는 이미 다른 휴대폰에서 쓰고 있어요.\n본인이라면 진행자에게 문의해 주세요.");
+    if (me.status !== "ok") return alone("자리가 없어요", "진행자에게 문의해 주세요.");
+    const top = pub.run === "rehearsal" ? h("div.c-test", "리허설 중 · " + me.team_name + " " + me.name + " 역할이에요") : null;
+    if (me.sign == null) return fold(top, pickSign(p, me));
+    if (p.meKey !== p.key && !["LOBBY", "RULES"].includes(pub.phase)) return fold(top, say("잠시만요", "새 화면을 불러오고 있어요.")); // 예전 내용으로 잘못 그리지 않습니다
+    if (pub.phase === "LOBBY" && p.form.edit) return fold(top, pickSign(p, me));
+    if (pub.survey && !me.surveyed && ["LOBBY", "RULES", "BRIEF"].includes(pub.phase)) return fold(top, survey(p, pub));
+    return fold(top, ...[].concat(SCENES[pub.phase](p, pub, me, is)));
+  }
+
+  function pickSign(p, me) {
+    const v = p.form.sign != null ? p.form.sign : me.sign;
+    return box(h("div.c-title", "내 별자리를\n골라 주세요"), h("div.c-signs", ...E.SIGNS.map((s, i) => h("button", { type: "button", "aria-pressed": String(v === i), onclick: () => { p.form.sign = i; draw(p); } },
+      face(i), h("b", s.name), h("span", day(s.from) + "~" + day(s.to))))),
+      h("button.c-gold", { type: "button", disabled: v == null || p.busy, onclick: () => send(p, "sign", { p_sign: v }, () => { p.form = {}; }) }, p.busy ? "저장하는 중…" : v == null ? "별자리를 눌러 주세요" : E.SIGNS[v].name + "로 정하기"));
+  }
+  function survey(p, pub) {
+    const f = p.form.survey || (p.form.survey = [null, null, null]);
+    return box(h("div.c-title", "잠깐 설문!"), h("p.c-sub", "첫 번째 미션에 쓸 설문이에요. 누가 답했는지는 아무에게도 보이지 않고, 합계만 써요."),
+      ...pub.survey.map((q, i) => h("div.c-ask", h("b", q), h("div.c-two", ...[true, false].map((v) => h("button.c-opt", { type: "button", "aria-pressed": String(f[i] === v), onclick: () => { f[i] = v; draw(p); } }, v ? "네" : "아니요"))))),
+      h("button.c-gold", { type: "button", disabled: f.includes(null) || p.busy, onclick: () => send(p, "survey", { p_survey: f }, () => { p.form = {}; }) }, p.busy ? "보내는 중…" : "답 보내기"));
+  }
+
+  // 내 캐릭터 카드
+  const myCard = (me, extra) => { const s = E.SIGNS[me.sign]; return box(face(me.sign, ".big"), h("div.c-role", s.title), h("div.c-title", s.name), elTag(E.elementOf(me.sign), E.ELEMENTS[E.elementOf(me.sign)].name + " 원소"),
+    h("div.c-skill", h("b", "특기 · " + s.skill), h("span", s.effect), E.INFO_SKILLS.includes(me.sign) ? h("small", "우리 100명 · 용암 다리 · 이상한 무인도 · 욕심쟁이 동굴에서만 쓸 수 있어요") : null), extra); };
+  const crewList = (me, outs) => h("div.cc.left", h("h3", me.team_name + " 원정대"), h("div.c-crew", ...me.crew.map((x) => h("div" + (x.me ? ".me" : ""), face(x.sign), h("b", x.name), h("span", x.sign == null ? "별자리 고르는 중" : !x.ready ? "입장 전" : outs && x.now ? "이번에 출전" : outs && x.outs ? "출전 " + x.outs + "번 ✓" : E.SIGNS[x.sign].skill)))));
+  const missionCard = (pub, m) => box(h("div.c-round", pub.round + " / " + pub.rounds + " 라운드"), h("div.c-emoji", m.icon), h("div.c-title", m.name), elTag(m.el, E.ELEMENTS[m.el].name + " 원소에게 유리"), h("p.c-sub", m.rule));
+  const timerRow = (pub, label) => h("div.c-timer", h("span", label), h("b", { "data-timer": "1" }, clock(remain(pub))), pub.left != null ? h("em", "일시정지") : null);
+
+  const SCENES = {
+    LOBBY: (p, pub, me) => [myCard(me, h("button.linklike", { type: "button", onclick: () => { p.form = { edit: true }; draw(p); } }, "별자리 바꾸기")), crewList(me)],
+    RULES: (p, pub, me) => [h("div.cc.left", h("h3", "작전 짜기: 누가 언제 나갈까요?"), h("p.c-sub", "라운드마다 한 명이 대장으로 나가요. 모두 한 번씩 나갑니다. 내 원소와 맞는 미션에 나가면 출전 점수가 10점 → 20점!"),
+      h("div.c-plan", ...pub.plan.map((id, i) => { const m = E.mission(id); return h("div" + (strong(me.sign, m) ? ".good" : ""), h("i", String(i + 1)), h("b", m.icon + " " + m.name), elTag(m.el), h("span", strong(me.sign, m) ? "나에게 유리!" : "")); }))),
+      h("div.cc.left", h("div.c-mini", face(me.sign), h("div", h("b", E.SIGNS[me.sign].skill), h("span", E.SIGNS[me.sign].effect)))), crewList(me)],
+    BRIEF(p, pub, me) {
+      const m = E.mission(pub.mission), cap = me.crew.find((x) => x.now === 1), co = me.crew.find((x) => x.now === 2);
+      const go = (on) => act(p, pub, "captain", { p_on: on });
+      return [missionCard(pub, m), box(cap ? h("div.c-cap", face(cap.sign, ".mid"), h("div", h("span", "이번 대장"), h("b", cap.name + (cap.me ? " (나)" : "")), co ? h("span", "부대장 " + co.name + (co.me ? " (나)" : "")) : null)) : h("div.c-title", "이번 대장은\n누구인가요?"),
+        me.can === 1 ? h("button.c-gold", { type: "button", disabled: p.busy, onclick: () => go(true) }, "이번 대장은 나! (출전 " + (strong(me.sign, m) ? 20 : 10) + "점)")
+          : me.can === 2 ? [h("button.c-line", { type: "button", disabled: p.busy, onclick: () => go(true) }, "부대장으로 함께 나가기")] : null,
+        me.role ? h("button.linklike", { type: "button", disabled: p.busy, onclick: () => go(false) }, "다른 조원에게 양보하기") : null,
+        h("p.c-sub", cap ? m.captain : me.can ? "조원과 이야기하고 한 명만 눌러 주세요." : "아직 나가지 않은 조원이 나갈 차례예요.")), crewList(me, true)];
+    },
+    MEET(p, pub, me, is) {
+      const m = E.mission(pub.mission), cap = me.crew.find((x) => x.now === 1);
+      if (!pub.playing.includes(me.team_no) || !cap) return [timerRow(pub, m.icon + " " + m.name), say("다음 라운드부터 함께해요", "이번 라운드는 앞쪽 화면을 봐 주세요!")];
+      return [timerRow(pub, m.icon + " " + m.name), capRow(cap, me, m), ...PLAY[m.id === "values" || m.id === "case" ? m.id : "basic"](p, pub, me, is, m)];
+    },
+    SKILL(p, pub, me, is) {
+      const m = E.mission(pub.mission), cap = me.crew.find((x) => x.now === 1);
+      if (!pub.playing.includes(me.team_no) || !cap) return [say("특기 시간", "앞쪽 화면을 봐 주세요!")];
+      return [timerRow(pub, "특기 · 마지막 수정"), skillBox(p, pub, me, is, m, cap), ...PLAY.basic(p, pub, me, is, m)];
+    },
+    VOTE(p, pub, me, is) {
+      const lines = me.lines || [], v = p.form.vote != null ? p.form.vote : me.vote;
+      if (!lines.length) return [timerRow(pub, "🦆 변명 투표"), say("투표할 변명이 없어요", "앞쪽 화면을 봐 주세요!")];
+      if (!is.open) return [timerRow(pub, "🦆 변명 투표"), say("투표 마감!", "과연 최고의 변명은?")];
+      return [timerRow(pub, "🦆 변명 투표"), box(h("div.c-title", "가장 웃긴 변명은?"), h("p.c-sub", pub.data.situation + " 그 이유는…"),
+        h("div.c-lines", ...lines.map((x) => h("button", { type: "button", disabled: p.busy, "aria-pressed": String(v === x.i), onclick: () => act(p, pub, "vote", { p_line: x.i }) }, "“" + x.text + "”"))),
+        h("div.c-state" + (me.vote != null ? ".on" : ""), me.vote != null ? "✓ 투표 완료 (마감 전까지 바꿀 수 있어요)" : "하나를 누르면 바로 저장돼요"))];
+    },
+    REVEAL(p, pub, me, is) {
+      const m = E.mission(pub.mission), r = (pub.results || []).find((x) => x.no === me.team_no), round = h("div.c-round", pub.round + " 라운드 · " + m.name);
+      if (!r) return [round, say("결과 공개 중", "앞쪽 화면을 봐 주세요!")];
+      if (!is.shown) return [round, say("두구두구…", "앞쪽 화면을 봐 주세요!")];
+      const rank = pub.ranking.find((x) => x.no === me.team_no);
+      return [round, box(h("div.c-cap", face(r.sign, ".mid"), h("div", h("span", "우리 조 점수"), h("div.c-big" + (r.total < 0 ? ".minus" : ""), signed(r.total) + "점"))),
+        h("div.c-sums", h("div", h("span", "출전"), h("b", signed(r.out))), h("div", h("span", "결정"), h("b", signed(r.dec))), h("div", h("span", r.sign == null ? "특기" : E.SIGNS[r.sign].skill), h("b", signed(r.skill)))),
+        h("p.c-sub", r.text + (r.alt ? " (두 번째 답으로 득점!)" : "")), h("div.c-state.on", "누적 " + rank.score + "점 · " + rank.rank + "위")),
+        m.id === "values" && me.rank ? box(h("h3", "대장의 진짜 순위"), h("div.c-cmp", ...me.rank.map((x, i) => { const g = me.answer ? me.answer.v[i] : null; return h("div" + (g === x ? ".ok" : ""), h("i", i + 1 + "위"), h("b", pub.data.items[x]), h("span", g === x ? "✓ 맞힘" : g == null ? "–" : "우리: " + pub.data.items[g])); }))) : null];
+    },
+    RESULTS: (p, pub, me) => [box(face(me.sign, ".big"), h("div.c-title", me.name + " 대장의 기록"), (me.mine || []).length ? h("div.c-plan", ...me.mine.map((x) => h("div.good", h("i", "★"), h("b", E.mission(x.mission).icon + " " + E.mission(x.mission).name), h("span"), h("span", signed(x.total) + "점")))) : h("p.c-sub", "이번에는 응원 대장이었어요!")), h("p.c-sub.center", "앞쪽 화면에서 시상을 봐 주세요!")],
+  };
+  const capRow = (cap, me, m) => { const co = me.crew.find((x) => x.now === 2); return h("div.c-caprow", face(cap.sign), h("b", me.role === 1 ? "내가 이번 대장!" : "대장 " + cap.name), h("span", (co ? "부대장 " + co.name + " · " : "") + E.SIGNS[cap.sign].skill + (E.INFO_SKILLS.includes(cap.sign) && !m.info ? " (이번엔 사용 불가)" : ""))); };
+
+  // ── 미션마다의 답 고르기. set(v) 로 고른 값을 바꿉니다 ──
+  const opt = (label, on, fn, sub, cls) => h("button.c-opt" + (cls || ""), { type: "button", "aria-pressed": String(!!on), onclick: fn }, h("b", label), sub ? h("span", sub) : null);
+  const EDIT = {
+    hundred(p, pub, v, set) {
+      const input = h("input", { type: "number", inputMode: "numeric", min: 0, max: pub.data.n, value: v == null ? "" : v, placeholder: "?", "aria-label": "예상 인원", oninput: (e) => { set(e.target.value === "" ? null : Math.round(Number(e.target.value)), true); } });
+      const step = (d) => h("button", { type: "button", onclick: () => set(Math.max(0, Math.min(pub.data.n, (v == null ? Math.round(pub.data.n / 2) : v) + d))) }, signed(d));
+      return [h("div.c-num", h("label", input, "명"), step(-5), step(-1), step(1), step(5))];
+    },
+    lava: (p, pub, v, set) => [h("div.c-five", ...E.LAVA.map((x, i) => opt(String(x), v === i + 1, () => set(i + 1), "점")))],
+    cave: (p, pub, v, set) => [h("div.c-floors", ...[1, 2, 3, 4, 5].map((x) => opt(x + "층", v === x, () => set(x), x * 10 + "점")))],
+    values: (p, pub, v, set) => order(pub.data.items, v || [], set),
+    island: (p, pub, v, set) => { const now = v || []; return [h("div.c-two", ...pub.data.items.map((x, i) => opt(x, now.includes(i), () => (now.includes(i) ? set(now.filter((y) => y !== i)) : now.length < 3 ? set([...now, i]) : p.ctx.toast("3개까지 고를 수 있어요. 하나를 눌러 빼 주세요")), null, ".small")))]; },
+    excuse(p, pub, v, set) {
+      const chips = h("div.c-words"), left = h("span"), paint = (t) => { chips.replaceChildren(...pub.data.words.map((w) => h("b" + (t.includes(w) ? ".on" : ""), (t.includes(w) ? "✓ " : "") + w)), left); left.textContent = t.length + " / 80"; };
+      const area = h("textarea", { rows: 4, maxLength: 80, placeholder: "예: 사실은 " + pub.data.words[0] + "가…", "aria-label": "변명 한 문장", oninput: (e) => { const t = e.target.value.replace(/\n/g, " "); set(t, true); paint(t); } });
+      area.value = v || "";
+      paint(v || "");
+      return [area, chips];
+    },
+    case: (p, pub, v, set) => { const [a, b] = v || [null, null]; return [h("h3", "범인은?"), h("div.c-two", ...pub.data.people.map((x, i) => opt(x, a === i, () => set([i, b]), null, ".small"))), h("h3", "사라진 곳은?"), h("div.c-two", ...pub.data.floors.map((x, i) => opt(i + 1 + "층 " + x, b === i, () => set([a, i]), null, ".small")))]; },
+    nego: (p, pub, v, set) => [h("div.c-two", opt("🤝 나누기", v === "share", () => set("share"), "모두 나누면 30점씩"), opt("💰 독차지", v === "steal", () => set("steal"), "혼자만 하면 50점"))],
+  };
+  // 누른 차례대로 1위부터 정합니다
+  function order(items, v, set) {
+    return [h("div.c-order", ...items.map((x, i) => { const at = v.indexOf(i); return h("button", { type: "button", "aria-pressed": String(at >= 0), onclick: () => set(at >= 0 ? v.filter((y) => y !== i) : [...v, i]) }, h("i", at >= 0 ? at + 1 + "위" : "–"), h("b", x)); })), h("p.c-sub", v.length < 5 ? "중요한 것부터 차례로 눌러 주세요. 다시 누르면 빠져요." : "순서가 다 정해졌어요!")];
+  }
+  function question(pub, m) {
+    const d = pub.data;
+    if (m.id === "hundred") return [h("p.c-sub", "설문에 답한 " + d.n + "명 가운데"), h("div.c-title", "“" + d.question + "”\n모두 몇 명일까요?")];
+    if (m.id === "excuse") return [h("p.c-sub", "이런! " + d.situation + "."), h("div.c-title", "'" + d.words.join("', '") + "'를 넣어\n변명해 보세요")];
+    if (m.id === "lava") return [h("div.c-title", m.ask), h("p.c-sub", d.limit + "개 조 이상이 고른 다리는 무너져 0점!")];
+    if (m.id === "nego") return null;
+    return [h("div.c-title", m.ask), h("p.c-sub", m.rule)];
+  }
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  // 답을 고르고 내는 상자. alt: 물병자리의 두 번째 답
+  function answerBox(p, pub, me, m, alt) {
+    const slot = alt ? "alt" : "v", saved = (alt ? me.alt : me.answer) || null, v = slot in p.form ? p.form[slot] : saved ? saved.v : null;
+    const set = (x, quiet) => { p.form[slot] = x; if (!quiet) draw(p); };
+    const full = (x) => E.validAnswer(m.id, { v: x }, { excuse: pub.data }, pub.data.n);
+    const text = m.id === "hundred" || m.id === "excuse", done = saved && same(saved.v, v);
+    return box(alt ? h("h3", "⚗️ 엉뚱한 발상: 두 번째 답") : question(pub, m), alt ? h("p.c-sub", "두 답 가운데 점수가 높은 쪽을 받아요.") : null, ...EDIT[m.id](p, pub, v, set),
+      h("button.c-gold", { type: "button", disabled: p.busy || (!text && (done || !full(v))), onclick: () => {
+        const x = slot in p.form ? p.form[slot] : v;
+        if (!full(x)) return p.ctx.toast(m.id === "excuse" ? "두 단어를 모두 넣어 한 문장으로 적어 주세요" : m.id === "hundred" ? "0~" + pub.data.n + " 사이 숫자를 적어 주세요" : "답을 골라 주세요");
+        act(p, pub, "answer", { p_data: { v: x }, p_alt: !!alt }, () => { delete p.form[slot]; });
+      } }, p.busy ? "보내는 중…" : done ? "✓ 제출 완료" : saved ? "바꿔서 다시 제출" : "제출하기"),
+      saved ? h("p.c-sub", "제출한 답: " + E.answerText(m.id, saved, contentOf(pub)) + "\n마감 전까지 바꿀 수 있어요.") : null);
+  }
+  // 화면에 받은 문제로 답을 글로 바꿉니다
+  const contentOf = (pub) => ({ values: pub.data, island: pub.data, case: { pick: Math.max(0, E.CASES.findIndex((c) => c.title === pub.data.title)) } });
+  const waitBox = (p, pub, me, m, note) => box(...[].concat(question(pub, m) || []), m.id === "island" ? h("div.c-tags", ...pub.data.items.map((x) => h("span", x))) : null, h("div.c-state" + (me.sent ? ".on" : ""), me.sent ? "● 제출 완료" + (me.answer ? ": " + E.answerText(m.id, me.answer, contentOf(pub)) : "") : "○ 아직 제출하지 않았어요"), h("p.c-sub", note));
+  const over = (me, pub, m) => say("시간이 다 됐어요", me.answer ? "우리 조 답: " + E.answerText(m.id, me.answer, contentOf(pub)) : me.sent ? "우리 조 답을 냈어요." : "제출한 답이 없어요.");
+
+  const PLAY = {
+    basic(p, pub, me, is, m) {
+      const nego = m.id === "nego" ? negoBox(pub, me) : null;
+      if (!is.open) return [nego, over(me, pub, m)];
+      return me.role ? [nego, answerBox(p, pub, me, m)] : [nego, waitBox(p, pub, me, m, "조원과 의논하면 대장이 제출해요.")];
+    },
+    values(p, pub, me, is, m) {
+      if (!is.open) return [over(me, pub, m)];
+      if (me.role === 1) {
+        if (me.sent) return [say("조원이 답을 냈어요!", "과연 내 마음을 맞혔을까요?\n결과가 나올 때까지 비밀이에요.")];
+        const v = p.form.rank || me.rank || [], kept = me.rank && same(me.rank, v);
+        return [box(h("div.c-title", "나에게 중요한\n순서는?"), h("p.c-sub", "솔직하게, 화면은 가리고! 힌트를 주면 안 돼요."), ...order(pub.data.items, v, (x) => { p.form.rank = x; draw(p); }),
+          h("button.c-gold", { type: "button", disabled: v.length < 5 || kept || p.busy, onclick: () => act(p, pub, "rank", { p_rank: v }, () => { delete p.form.rank; }) }, p.busy ? "보내는 중…" : kept ? "✓ 비밀 순위 저장됨" : "비밀 순위 정하기"))];
+      }
+      if (!me.ranked) return [say("대장이 순위를 정하는 중", "그동안 대장이 뭘 중요하게 여길지\n조원끼리 이야기해 보세요!"), box(h("div.c-tags", ...pub.data.items.map((x) => h("span", x))))];
+      return [answerBox(p, pub, me, m), h("p.c-sub.center", "대장을 뺀 조원 가운데 한 명이 대표로 내면 돼요.")];
+    },
+    case(p, pub, me, is, m) {
+      const d = pub.data, clues = me.clues || [];
+      const mine = h("div.cc.left.c-clue", h("h3", "🔎 나만 아는 단서"), ...(clues.length ? clues.map((x) => h("p", x)) : [h("p.c-sub", "나에게 온 단서가 없어요. 조원의 단서를 정리해 주세요!")]), h("p.c-sub", "화면은 보여 주지 말고 말로만 알려 주세요."));
+      const facts = h("div.cc.left", h("h3", d.title), h("p.c-sub", "다섯 사람이 다섯 층에 한 명씩, 물건도 하나씩 들고 있었어요. " + E.josa(d.snack, "이", "가") + " 사라진 층에 있던 사람이 범인!"), d.hint ? h("div.c-state.on", "💡 " + d.hint) : null, memo(p, d));
+      return [mine, facts, !is.open ? over(me, pub, m) : me.role ? answerBox(p, pub, me, m) : waitBox(p, pub, me, m, "추리가 끝나면 대장이 범인과 장소를 지목해요.")];
+    },
+  };
+  // 내 휴대폰에만 남는 추리 메모
+  function memo(p, d) {
+    const f = p.form.memo || (p.form.memo = {});
+    const sel = (k, label, list) => h("select", { "aria-label": label, onchange: (e) => { f[k] = e.target.value; e.target.blur(); } }, h("option", { value: "" }, "–"), ...list.map((x) => h("option", { value: x, selected: f[k] === x }, x)));
+    return h("div.c-memo", h("div", h("span", "추리 메모"), h("span", "사람"), h("span", "물건")), ...d.floors.map((x, i) => i).reverse().map((i) => h("div", h("b", i + 1 + "층 " + d.floors[i]), sel("p" + i, i + 1 + "층 사람", d.people), sel("i" + i, i + 1 + "층 물건", d.items))));
+  }
+  function negoBox(pub, me) {
+    const g = (pub.data.groups.find((x) => x.includes(me.team_no)) || []).filter((x) => x !== me.team_no).map((x) => nameOf(pub, x));
+    return box(h("div.c-round", "협상 상대"), h("div.c-title", g.join(" · ") || "없음"), h("div.c-pay", h("div", h("b", "모두 나누기"), h("span", "30점씩")), h("div", h("b", "한 조만 독차지"), h("span", "그 조 50점, 나머지 0점")), h("div", h("b", "둘 이상 독차지"), h("span", "모두 0점"))),
+      h("p.c-sub", "먼저 조원끼리 작전을 짜고, 대장끼리 만나 1분 협상한 뒤 조로 돌아와 결정하세요. 약속은 지켜도, 깨도 됩니다!"));
+  }
+  function skillBox(p, pub, me, is, m, cap) {
+    const s = E.SIGNS[cap.sign], f = p.form, use = (a) => act(p, pub, "skill", Object.assign({ p_team: null, p_a: null, p_b: null }, a), () => { delete f.pair; });
+    const head = [h("div.c-mini", face(cap.sign), h("div", h("b", s.skill), h("span", s.effect)))];
+    if (me.info) return box(...head, h("div.c-info", me.info), h("p.c-sub", "회의가 끝난 순간의 답이에요. 그 뒤에 바뀌었을 수도 있어요!"));
+    if (![2, 6, 7, 10].includes(cap.sign)) return box(...head, h("p.c-sub", "이 특기는 점수를 계산할 때 저절로 적용돼요."));
+    if (me.role !== 1) return box(...head, h("p.c-sub", "대장이 특기를 쓸 수 있어요. 함께 의논해 주세요!"));
+    if (!is.open) return box(...head);
+    if (cap.sign === 10) return answerBox(p, pub, me, m, true);
+    if (cap.sign === 7) return box(...head, h("button.c-line", { type: "button", disabled: p.busy, onclick: () => use({}) }, "위험한 선택 보기"));
+    if (cap.sign === 2) return box(...head, h("p.c-sub", "어느 조의 답을 볼까요? 한 번만 볼 수 있어요."), h("div.c-tags.btns", ...pub.playing.filter((x) => x !== me.team_no).map((x) => h("button", { type: "button", disabled: p.busy, onclick: () => use({ p_team: x }) }, nameOf(pub, x)))));
+    const opts = E.options(m.id, pub.data.items), pair = f.pair || (opts.length === 2 ? [0, 1] : []);
+    return box(...head, h("p.c-sub", "견줄 선택지 2개를 골라 주세요."), h("div.c-tags.btns", ...opts.map((x, i) => h("button", { type: "button", "aria-pressed": String(pair.includes(i)), onclick: () => { f.pair = pair.includes(i) ? pair.filter((y) => y !== i) : [...pair, i].slice(-2); draw(p); } }, x))),
+      h("button.c-line", { type: "button", disabled: pair.length !== 2 || p.busy, onclick: () => use({ p_a: pair[0], p_b: pair[1] }) }, "어느 쪽이 더 몰렸나 보기"));
+  }
+
+  // ═════════════ 발표 화면 ═════════════
+  let V = null;
+  const screen = {
+    mount(el, ctx) {
+      theme(true);
+      best = Infinity;
+      const mine = (V = { el, ctx, alive: true, board: null, sig: null, timers: [], beeped: null });
+      mine.sound = makeSound(el);
+      mine.body = h("div.cs");
+      el.append(mine.body, mine.sound.hint);
+      const load = async () => {
+        const sent = Date.now();
+        try { const b = await ctx.rpc("wc_starcrew_board"); if (!mine.alive) return; sync(b.now, sent); mine.board = b; paint(mine); } catch (e) { /* 다음에 다시 */ }
+      };
+      load();
+      mine.timers.push(setInterval(load, 2000), setInterval(() => beat(mine), 200));
+    },
+    update() { paint(V); },
+    unmount() { V.alive = false; V.timers.forEach(clearInterval); clearTimeout(V.later); V.sound.close(); theme(false); },
+  };
+  function beat(v) {
+    const pub = pubOf(v.ctx), t = v.body.querySelector("[data-timer]");
+    if (!pub || !t) return;
+    const ms = remain(pub), s = Math.ceil(ms / 1000);
+    t.textContent = clock(ms);
+    t.classList.toggle("soon", ms <= 10000);
+    if (pub.left == null && s !== v.beeped && s <= 5 && s >= 0 && ms > -900) { v.beeped = s; v.sound.play(s ? "tick" : "end"); }
+  }
+  // 장면은 바뀔 때만 새로 그리고(연출이 처음부터 다시 돌지 않게), 숫자는 그때그때 고칩니다.
+  function paint(v) {
+    const pub = pubOf(v.ctx);
+    v.sound.on = !!pub && pub.sound;
+    const sig = pub ? JSON.stringify([pub.run, pub.phase, pub.round, pub.plan, pub.data, pub.at, pub.show, pub.award, pub.teams, pub.phase === "RESULTS" ? pub.awards : 0]) : "none";
+    if (sig !== v.sig) {
+      const before = v.pub;
+      v.sig = sig;
+      v.pub = pub;
+      v.live = null;
+      v.beeped = null;
+      clearTimeout(v.later);
+      v.body.className = "cs p-" + (pub ? pub.phase.toLowerCase() : "none");
+      v.body.replaceChildren(...(pub ? SHOW[pub.phase](v, pub, before) : [h("div.cs-title", "별자리 원정대")]).filter(Boolean));
+      if (pub && pub.run === "rehearsal") v.body.append(h("div.cs-test", "리허설"));
+    }
+    if (v.live && v.board) v.live(v.board, pub);
+  }
+  // 조마다 한 칸. set(b) 가 대장 얼굴과 글자를 고칩니다.
+  function teamCells(pub, text) {
+    const cells = {}, list = pub.playing ? pub.teams.filter((t) => pub.playing.includes(t.no)) : pub.teams;
+    const el = h("div.cs-teams", ...list.map((t) => { const c = (cells[t.no] = h("div.cs-team", h("i"), h("span", t.name), h("b"))); return c; }));
+    return { el, set(b) { b.teams.forEach((t) => {
+      const c = cells[t.no];
+      if (!c) return;
+      if (c.sign !== t.cap) { c.sign = t.cap; c.firstChild.replaceChildren(...(t.cap == null ? [] : [face(t.cap)])); }
+      const [word, on] = text(t);
+      c.lastChild.textContent = word;
+      c.classList.toggle("on", !!on);
+    }); } };
+  }
+  const tags = (pub) => { const m = E.mission(pub.mission); return h("div.cs-tags", h("span.cs-tag", pub.round + " / " + pub.rounds + " 라운드"), h("span.cs-tag.gold", m.icon + " " + m.name), elTag(m.el, E.ELEMENTS[m.el].name + " 원소 유리")); };
+  const chips = (list) => h("div.cs-chips", ...list.map((x) => h("div" + (x.cls || ""), h("b", x.t), x.s ? h("span", x.s) : null)));
+  // 문제 그림
+  function problem(pub) {
+    const d = pub.data;
+    switch (pub.mission) {
+      case "hundred": return [h("div.cs-q", "“" + d.question + "”"), h("div.cs-text", "설문에 답한 " + d.n + "명 가운데 몇 명일까요?")];
+      case "lava": return [h("div.cs-q.small", "어느 다리로 건널까요?"), chips(E.LAVA.map((x) => ({ t: x + "점", cls: ".lava" }))), h("div.cs-text", d.limit + "개 조 이상이 고른 다리는 무너져 0점!")];
+      case "values": return [h("div.cs-q.small", "우리 대장에게 중요한 순서는?"), chips(d.items.map((x) => ({ t: x }))), h("div.cs-text", "대장은 힌트 금지! 맞은 순위 하나에 10점")];
+      case "island": return [h("div.cs-q.small", "무인도에 가져갈 물건 3개는?"), chips(d.items.map((x) => ({ t: x }))), h("div.cs-text", "다른 조도 많이 고른 물건일수록 높은 점수")];
+      case "excuse": return [h("div.cs-text.big", "이런! " + d.situation), h("div.cs-q", "‘" + d.words.join("’ + ‘") + "’"), h("div.cs-text", "두 단어를 모두 넣어 한 문장으로 변명하세요")];
+      case "cave": return [h("div.cs-q.small", "몇 층까지 내려갈까요?"), chips([1, 2, 3, 4, 5].map((x) => ({ t: x + "층", s: x * 10 + "점" }))), h("div.cs-text", "가장 깊이 내려간 조들은 모두 0점!")];
+      case "case": return [h("div.cs-case", h("div", h("h3", "용의자"), ...d.people.map((x) => h("span", x))), h("div", h("h3", "들고 있던 물건"), ...d.items.map((x) => h("span", x))), h("div", h("h3", "건물"), ...d.floors.map((x, i) => h("span", i + 1 + "층 " + x)).reverse())),
+        h("div.cs-text", d.hint ? "💡 힌트: " + d.hint : "다섯 층에 한 명씩, 물건도 하나씩! " + E.josa(d.snack, "이", "가") + " 사라진 층에 있던 사람이 범인입니다")];
+      default: return [h("div.cs-pairs", ...d.groups.map((g) => h("div", g.map((x) => nameOf(pub, x)).join("  🤝  ")))), h("div.cs-text", "모두 나누기 30점씩 · 혼자 독차지 50점 · 둘 이상 독차지 0점")];
+    }
+  }
+  function summary(pub) {
+    const s = pub.show, d = pub.data;
+    switch (pub.mission) {
+      case "hundred": return h("div.cs-q.small", "“" + d.question + "” ", h("em", s.truth + "명"), " / " + s.n + "명");
+      case "lava": return chips(E.LAVA.map((x, i) => ({ t: x + "점", s: s.counts[i] >= s.limit ? s.counts[i] + "개 조 · 붕괴!" : s.counts[i] + "개 조", cls: s.counts[i] >= s.limit ? ".bad" : "" })));
+      case "cave": { const top = 4 - s.counts.slice().reverse().findIndex((x) => x > 0); return chips(s.counts.map((n, i) => ({ t: i + 1 + "층", s: n + "개 조" + (n && i === top ? " · 0점!" : ""), cls: n && i === top ? ".bad" : "" }))); }
+      case "island": { const top = Math.max(...s.counts); return chips(d.items.map((x, i) => ({ t: x, s: s.counts[i] + "개 조", cls: top && s.counts[i] === top ? ".hot" : "" }))); }
+      case "case": return h("div.cs-q.small", "범인은 ", h("em", s.answer), " · 완벽히 맞힌 조 " + s.right + "곳");
+      case "nego": return h("div.cs-q.small", "나누기 ", h("em", s.share + "개 조"), " · 독차지 ", h("em", s.steal + "개 조"));
+      case "excuse": return h("div.cs-lines", ...(s.lines.length ? s.lines.map((x, i) => h("div" + (i ? "" : ".top"), h("b", "“" + x.text + "”"), h("span", x.team + " · " + x.votes + "표"))) : [h("div", "제출된 변명이 없어요")]));
+      default: return h("div.cs-q.small", "조원들은 대장의 마음을 얼마나 알고 있었을까요?");
+    }
+  }
+
+  const SHOW = {
+    LOBBY(v, pub) {
+      const tile = h("div.qr-tile");
+      try { tile.innerHTML = WS.qrSvg(WS.joinUrl()); } catch (e) { tile.textContent = "QR을 만들지 못했어요"; }
+      const nums = E.SIGNS.map(() => h("em")), T = teamCells(pub, (t) => [t.ready + "/" + t.total, t.ready === t.total]), sum = h("div.cs-sum");
+      v.live = (b) => {
+        T.set({ teams: b.teams.map((t) => ({ ...t, cap: null })) });
+        b.signs.forEach((n, i) => { nums[i].textContent = n + "명"; nums[i].parentNode.classList.toggle("zero", !n); });
+        sum.textContent = "입장 " + b.teams.reduce((a, t) => a + t.ready, 0) + " / " + b.teams.reduce((a, t) => a + t.total, 0) + "명" + (pub.survey ? " · 설문 " + b.surveyed + "명" : "");
+      };
+      return [h("div.cs-lobby", h("div.cs-qr", tile, h("div.cs-addr", WS.joinUrl().replace(/^https?:\/\//, "").replace(/\/$/, "")), sum),
+        h("div", h("div.cs-title", "별자리 원정대"), h("div.cs-cast", ...E.SIGNS.map((s, i) => h("div", face(i), h("b", s.name), nums[i]))))), T.el];
+    },
+    RULES: (v, pub) => [h("div.cs-title.mid", "누가 어떤 미션에 나갈까요?"), h("div.cs-board", ...pub.plan.map((id, i) => { const m = E.mission(id); return h("div.e" + m.el, h("i", String(i + 1)), h("span", m.icon), h("b", m.name), elTag(m.el, E.ELEMENTS[m.el].name + " 원소 유리")); })),
+      h("div.cs-sumrow", h("span", h("b", "출전 점수"), " 유리한 원소 20 · 그 외 10"), h("i", "+"), h("span", h("b", "결정 점수"), " 최대 50"), h("i", "+"), h("span", h("b", "별자리 특기"))),
+      h("div.cs-text", "라운드마다 한 명이 대장으로! 모두 한 번씩 나갑니다")],
+    BRIEF(v, pub, before) {
+      if (before && before.round !== pub.round) v.sound.play("flip");
+      const m = E.mission(pub.mission), T = teamCells(pub, (t) => [t.cap == null ? "" : "✓", t.cap != null]);
+      v.live = (b) => T.set(b);
+      return [h("div.cs-brief", h("div.cs-emoji", m.icon), h("div", tags(pub), h("div.cs-title", m.name), h("div.cs-text.big", m.ask), h("div.cs-text", m.rule))), h("div.cs-eyebrow", "이번 대장은 휴대폰에서 “이번 대장은 나!”"), T.el];
+    },
+    MEET(v, pub) {
+      const T = teamCells(pub, (t) => [t.sent ? "제출" : "", t.sent]);
+      v.live = (b) => T.set(b);
+      return [tags(pub), h("div.cs-timer", { "data-timer": "1" }, clock(remain(pub))), ...problem(pub), T.el];
+    },
+    SKILL(v, pub) {
+      const T = teamCells(pub, (t) => [t.sent ? "제출" : "", t.sent]);
+      v.live = (b) => T.set(b);
+      return [tags(pub), h("div.cs-title", "✨ 특기 시간"), h("div.cs-timer.huge", { "data-timer": "1" }, clock(remain(pub))), h("div.cs-text.big", "대장은 특기를 쓰고, 마지막으로 답을 고칠 수 있어요"), T.el];
+    },
+    VOTE(v, pub) {
+      const n = h("b");
+      v.live = (b) => { n.textContent = b.voted + "명"; };
+      return [tags(pub), h("div.cs-title", "가장 웃긴 변명에 투표하세요!"), h("div.cs-timer.huge", { "data-timer": "1" }, clock(remain(pub))), h("div.cs-text.big", "투표한 사람 ", n), h("div.cs-text", "저마다 다른 조의 변명이 이름 없이 보입니다")];
+    },
+    REVEAL(v, pub) {
+      const el = h("div.cs-answer", h("div.cs-table" + (pub.results.length > 7 ? ".two" : ""), ...pub.results.map((r) => h("div.cs-line" + (r.dec > 0 ? ".ok" : ""), face(r.sign), h("span.n", nameOf(pub, r.no)),
+        h("span.a", h("b.s1" + (r.text.length > 13 ? ".long" : ""), r.text), h("small", h("span.s1", "출전 " + r.out), h("span.s2", "결정 " + r.dec), h("span.s3" + (r.skill ? ".sk" : ""), r.skill ? "특기 " + signed(r.skill) : ""))), h("b.p.s3" + (r.total < 0 ? ".minus" : ""), signed(r.total))))),
+        h("div.cs-rank.s4", h("h3", "누적 순위"), h("div" + (pub.ranking.length > 8 ? ".tight" : ""), ...pub.ranking.map((r) => h("div" + (r.rank === 1 ? ".top" : ""), h("i", String(r.rank)), h("span", r.name), h("b", String(r.score)))))));
+      const sum = h("div.cs-show.s2", summary(pub)), wrap = h("div.cs-steps", sum, el);
+      // 답 → 결정 점수 → 합계 → 순위. 새로고침해도 서버 시각에 맞춰 이어집니다.
+      const step = () => {
+        const t = now() - pub.at, n = STAGE.filter((x) => t >= x).length;
+        if (n && n !== v.shown && t < STAGE[3] + 1500) v.sound.play(n === 3 ? "good" : "tick");
+        v.shown = n;
+        wrap.dataset.step = n;
+        if (n < STAGE.length) v.later = setTimeout(step, Math.max(60, STAGE[n] - t));
+      };
+      v.shown = 0;
+      step();
+      return [tags(pub), wrap];
+    },
+    RESULTS(v, pub, before) {
+      const n = pub.award, id = pub.awardList[n - 1], A = pub.awards;
+      if (before && before.award !== n) v.sound.play("good");
+      if (!n) return [h("div.cs-cast.row", ...E.SIGNS.map((s, i) => h("div", face(i)))), h("div.cs-title.huge", "시상식"), h("div.cs-text.big", "원정대 여러분, 수고하셨습니다!")];
+      const head = h("div.cs-title", { captain: "👑 ", excuse: "🦆 ", team: "🏆 " }[id] + E.AWARD_NAMES[id]), list = A[id];
+      if (id === "captain") return [head, h("div.cs-top" + (list.length > 4 ? ".many" : ""), ...(list.length ? list.slice(0, 12).map((r) => h("div" + (r.rank === 1 ? ".top" : ""), h("i", r.rank + "위"), face(r.sign), h("b", r.name), h("span", r.team + " · " + r.mission), h("em", r.score + "점"))) : [h("div.cs-text.big", "점수를 얻은 대장이 없어요")])), list.length > 12 ? h("div.cs-text", "외 " + (list.length - 12) + "명") : null];
+      if (id === "excuse") return [head, ...(list.length ? [h("div.cs-q", "“" + list[0].text + "”"), h("div.cs-text.big", list[0].team + " · " + list[0].votes + "표")] : [h("div.cs-text.big", "공개할 변명이 없어요")])];
+      return [head, h("div.cs-final" + (list.length > 6 ? ".two" : ""), ...list.map((r) => h("div" + (r.rank === 1 ? ".top" : ""), h("i", r.rank + "위"), h("span", r.name), h("b", r.score + "점"))))];
+    },
+  };
+
+  // 짧은 효과음. 파일 없이 만들어 저작권 문제가 없습니다. 브라우저 규칙상 화면을 한 번 눌러야 소리가 납니다.
+  function makeSound() {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    const hint = h("button.cs-sound", { type: "button", hidden: true }, "🔊 화면을 한 번 클릭하면 소리가 켜져요");
+    let ac = null;
+    try { ac = new AC(); } catch (e) { return { hint, play() {}, close() {}, on: false }; }
+    const wake = () => ac.resume().then(check, () => {});
+    const check = () => { hint.hidden = ac.state === "running" || !self.on; };
+    const note = (f, at, len, vol, type) => {
+      const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + at;
+      o.type = type || "sine";
+      o.frequency.value = f;
+      g.gain.setValueAtTime(vol || 0.16, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      o.connect(g).connect(ac.destination);
+      o.start(t);
+      o.stop(t + len);
+    };
+    const SOUNDS = {
+      tick: () => note(880, 0, 0.12), end: () => { note(330, 0, 0.35, 0.2, "triangle"); note(220, 0.18, 0.6, 0.2, "triangle"); },
+      flip: () => [392, 523, 659, 784].forEach((f, i) => note(f, 0.5 + i * 0.09, 0.3)), good: () => [523, 659, 784, 1047].forEach((f, i) => note(f, i * 0.1, 0.5)),
+    };
+    const self = {
+      hint, _on: false,
+      get on() { return this._on; }, set on(v) { this._on = v; check(); },
+      play(name) { if (this._on && ac.state === "running") SOUNDS[name](); },
+      close() { removeEventListener("pointerdown", wake); ac.close().catch(() => {}); },
+    };
+    addEventListener("pointerdown", wake);
+    return self;
+  }
+
+  WS.register("starcrew", { phone, screen, admin: window.StarcrewAdmin || null, demoApi: window.StarcrewDemo, onRoster: window.StarcrewAdmin && window.StarcrewAdmin.onRoster });
+  if (WS.demo) window.WSDemo.api("starcrew_view");
+})();

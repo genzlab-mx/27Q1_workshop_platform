@@ -10,8 +10,9 @@ window.WSAdminRoster = (function () {
   const editing = (el) => el.contains(document.activeElement) && /^(INPUT|SELECT)$/.test(document.activeElement.tagName);
 
   // ── 명단 읽기: "Knox ID, 이름, 조" (쉼표 또는 엑셀에서 복사한 탭) ─────────────
+  // 네 번째 칸은 게임 모듈이 onRoster 로 가져다 씁니다. 예: 별자리
   function parse(text) {
-    const rows = [], bad = [], seen = new Map();
+    const rows = [], bad = [], extra = [], seen = new Map();
     let first = true;
     text.split(/\r?\n/).forEach((raw, i) => {
       if (!raw.trim()) return;
@@ -33,8 +34,9 @@ window.WSAdminRoster = (function () {
       }
       seen.set(knox_id, line);
       rows.push({ line, knox_id, name, team_no });
+      if (c[3]) extra.push({ knox_id, text: c[3] });
     });
-    return { rows, bad };
+    return { rows, bad, extra };
   }
   // 엑셀이 저장한 CSV 는 UTF-8 이 아닐 때가 많습니다.
   async function readFile(file) {
@@ -43,7 +45,7 @@ window.WSAdminRoster = (function () {
     catch (e) { return new TextDecoder("euc-kr").decode(buf); }
   }
   async function importList(button) {
-    const { rows, bad } = parse(ui.csv.value);
+    const { rows, bad, extra } = parse(ui.csv.value);
     ui.csvErr.textContent = bad.length ? "읽지 못한 줄 " + bad.length + "개\n" + bad.slice(0, 8).join("\n") + (bad.length > 8 ? "\n…" : "") : "";
     ui.csvErr.hidden = !bad.length;
     if (!rows.length) return ctx.toast("올릴 사람이 없어요. 'Knox ID, 이름, 조 번호' 형식인지 확인해 주세요");
@@ -54,6 +56,7 @@ window.WSAdminRoster = (function () {
     const out = await ctx.api("roster_import", { rows, replace }, button);
     if (!out) return;
     ctx.toast(out.imported + "명을 올렸어요");
+    if (extra.length) for (const m of Object.values(window.WS.modules)) if (m.onRoster) await m.onRoster(extra, ctx, button);
     ui.csv.value = "";
     ui.replace.checked = false;
   }
@@ -172,8 +175,8 @@ window.WSAdminRoster = (function () {
         h("div.cols",
           h("div.left",
             h("section.glass", h("h2", "명단 올리기"),
-              h("div.sub", "한 줄에 한 명씩 ", h("b", "Knox ID, 이름, 조 번호"), " 순서로 적습니다. 엑셀에서 세 칸을 복사해 붙여 넣어도 됩니다. 조 번호를 비우면 미배정으로 들어갑니다."),
-              (ui.csv = h("textarea", { id: "csv", rows: 8, spellcheck: false, "aria-label": "명단", placeholder: "gildong.hong, 홍길동, 1\nyounghee.kim, 김영희, 1\nchulsoo.lee, 이철수, 2" })), ui.csvErr,
+              h("div.sub", "한 줄에 한 명씩 ", h("b", "Knox ID, 이름, 조 번호"), " 순서로 적습니다. 엑셀에서 복사해 붙여 넣어도 됩니다. 조 번호를 비우면 미배정으로 들어갑니다. 네 번째 칸에 ", h("b", "별자리"), "(또는 8/1 같은 생일)를 적으면 게임에 바로 들어가요."),
+              (ui.csv = h("textarea", { id: "csv", rows: 8, spellcheck: false, "aria-label": "명단", placeholder: "gildong.hong, 홍길동, 1, 사자자리\nyounghee.kim, 김영희, 1, 물병자리\nchulsoo.lee, 이철수, 2, 8/30" })), ui.csvErr,
               h("label.check", (ui.replace = h("input", { type: "checkbox", id: "csv-replace" })), "기존 명단을 모두 지우고 새로 올리기 (출석과 투표도 함께 지워져요)"),
               h("div.between", h("label.btn.ghost", { htmlFor: "csv-file" }, "CSV 파일 열기"), file,
                 h("button.btn", { type: "button", onclick: (e) => importList(e.currentTarget) }, "명단 올리기"))),
