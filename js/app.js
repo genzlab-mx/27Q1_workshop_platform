@@ -31,7 +31,7 @@
     if (me) {
       $("user-name").textContent = me.name;
       $("user-team").textContent = me.team_name || "조 미배정";
-      host.show(forced || session.program);
+      host.show((!WS.demo && forced) || session.program);
     } else {
       $("welcome").textContent = texts(session).welcome;
       $("login-name-row").hidden = !needsName;

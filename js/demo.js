@@ -1,4 +1,4 @@
-// demo: ?demo=1 에서 서버 대신 쓰는 가짜 데이터. 이 탭 안에서만 바뀌고 새로고침하면 처음으로 돌아갑니다.
+// demo: ?demo=1 에서 서버 대신 쓰는 가짜 데이터. 같은 브라우저에서 연 관리·발표·휴대폰 미리보기 탭끼리 이어지고, 3시간이 지나면 처음으로 돌아갑니다.
 // 프로그램마다의 동작은 각 모듈의 demoApi 가 맡습니다.
 window.WSDemo = (function () {
   const names = ["강민서", "김도윤", "김서연", "박지호", "서하준", "이수아", "이준우", "정예린", "최시우", "한지민", "홍길동", "윤채원", "조은우", "임하린", "김서연"];
@@ -24,6 +24,39 @@ window.WSDemo = (function () {
   function rename(t, name) {
     if (/chief|치프/i.test(name) && name !== t.name) { t.is_staff = true; t.votable = false; }
     t.name = name;
+  }
+
+  // ── 탭끼리 잇기 ── 특정 장면만 보는 주소(demo·p·tab 말고 다른 값이 있을 때)는 따로 움직입니다.
+  const KEY = "ws-demo", FIELDS = ["notice", "settings", "teamvote_reveal", "roster_rev", "entry_rev"];
+  const alone = [...new URLSearchParams(location.search).keys()].some((k) => !["demo", "p", "tab"].includes(k));
+  let program = "lobby", saved = "";
+  function shared() {
+    const out = { program };
+    FIELDS.forEach((k) => { out[k] = S.session[k]; });
+    // 미리보기 휴대폰의 주인(demo.user1)이 명단에서 빠졌으면 명단은 그 탭에만 둡니다
+    if (person("demo.user1")) Object.assign(out, { teams: S.teams, participants: S.participants });
+    return out;
+  }
+  function adopt(v) {
+    program = S.session.program = v.program;
+    FIELDS.forEach((k) => { S.session[k] = v[k]; });
+    if (v.participants) { S.teams = v.teams; S.participants = v.participants; }
+    saved = JSON.stringify(shared());
+  }
+  function share() {
+    const now = JSON.stringify(shared());
+    if (alone || now === saved) return;
+    saved = now;
+    try { localStorage.setItem(KEY, JSON.stringify({ at: Date.now(), v: JSON.parse(now) })); } catch (e) { /* 이 탭 안에서만 바뀝니다 */ }
+  }
+  saved = JSON.stringify(shared());
+  if (new URLSearchParams(location.search).get("demo") === "1" && !alone) {
+    try { const x = JSON.parse(localStorage.getItem(KEY)); if (x && Date.now() - x.at < 3 * 3600e3) adopt(x.v); } catch (e) { /* 처음 상태로 시작 */ }
+    addEventListener("storage", (e) => {
+      if (e.key !== KEY || !e.newValue) return;
+      adopt(JSON.parse(e.newValue).v);
+      listeners.forEach((fn) => fn(copy(S.session)));
+    });
   }
 
   function modules(name, args) {
@@ -63,7 +96,7 @@ window.WSDemo = (function () {
 
   const API = {
     verify() {}, roster() {},
-    set_program(a) { S.session.program = a.program; },
+    set_program(a) { program = S.session.program = a.program; },
     set_notice(a) { S.session.notice = a.notice.trim() || null; },
     roster_import(a) {
       if (a.replace) { S.participants = []; S.teams = []; }
@@ -108,16 +141,23 @@ window.WSDemo = (function () {
     async rpc(name, args) {
       const out = RPC[name] ? RPC[name](args) : modules(name, args);
       if (!out) throw new Error("미리보기에서는 쓸 수 없는 동작이에요");
+      share();
       return copy(out);
     },
     async api(action, extra) {
       const a = copy(extra || {});
       const out = API[action] ? API[action](a) || {} : modules(action, a);
       if (!out) throw new Error("미리보기에서는 쓸 수 없는 동작이에요");
+      share();
       listeners.forEach((fn) => fn(copy(S.session)));
       return Object.assign({ ok: true, session: copy(S.session), teams: copy(S.teams), participants: copy(S.participants) }, out);
     },
     // 주소의 ?p= 로 진행 중인 프로그램을 정합니다.
-    start(program) { if (program) S.session.program = program; },
+    // 새로고침했을 때는 관리 화면이 마지막으로 띄운 프로그램을 따라갑니다.
+    start(first) {
+      let again = false;
+      try { again = !alone && sessionStorage.getItem(KEY) === location.href; sessionStorage.setItem(KEY, location.href); } catch (e) { /* 처음 연 것으로 봅니다 */ }
+      if (first && !(again && localStorage.getItem(KEY))) S.session.program = first;
+    },
   };
 })();
