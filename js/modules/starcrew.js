@@ -28,6 +28,58 @@
   const pubOf = (ctx) => (ctx.session.module_state || {}).starcrew || null;
 
   // ═════════════ 휴대폰 ═════════════
+  // ⓘ 별자리 한눈에 보기. 게임 화면과 따로 떠 있어, 단계가 넘어가도 읽던 자리가 그대로입니다.
+  const guide = { btn: null, el: null, sig: null };
+  function guideOn(p) {
+    guide.btn = h("button.ci-btn", { type: "button", "aria-label": "별자리 원소와 특기 한눈에 보기", onclick: () => openGuide(p) }, "i");
+    document.getElementById("user").after(guide.btn); // 로그아웃하면 이름표와 함께 숨습니다
+    addEventListener("popstate", dropGuide);
+    addEventListener("keydown", guideKey);
+  }
+  function guideOff() {
+    closeGuide();
+    guide.btn.remove();
+    removeEventListener("popstate", dropGuide);
+    removeEventListener("keydown", guideKey);
+  }
+  const guideKey = (e) => { if (e.key === "Escape") closeGuide(); };
+  function openGuide(p) {
+    if (guide.el) return;
+    guide.list = h("div.ci-list");
+    guide.time = h("b.ci-time");
+    const x = h("button.ci-x", { type: "button", "aria-label": "닫기", onclick: closeGuide }, "✕");
+    guide.el = h("div.m-starcrew.ci", { role: "dialog", "aria-modal": "true", "aria-label": "별자리 한눈에 보기" }, h("div.ci-in", h("div.ci-head", h("h2", "별자리 한눈에 보기"), guide.time, x), guide.list));
+    guide.sig = null;
+    document.body.append(guide.el);
+    document.documentElement.classList.add("ci-open");
+    history.pushState({ ci: true }, ""); // 휴대폰의 뒤로 가기로도 닫힙니다
+    drawGuide(p);
+    x.focus();
+  }
+  function dropGuide() {
+    if (!guide.el) return;
+    guide.el.remove();
+    guide.el = null;
+    document.documentElement.classList.remove("ci-open");
+    if (guide.btn) guide.btn.focus({ preventScroll: true });
+  }
+  function closeGuide() {
+    if (!guide.el) return;
+    dropGuide();
+    if (history.state && history.state.ci) history.back();
+  }
+  function drawGuide(p) {
+    if (!guide.el) return;
+    if (p.el.hidden) return closeGuide(); // 진행자가 출석을 초기화한 경우
+    const pub = pubOf(p.ctx), mine = p.me ? p.me.sign : null;
+    guide.time.textContent = pub && ["MEET", "SKILL", "VOTE"].includes(pub.phase) ? clock(remain(pub)) : "";
+    const sig = JSON.stringify([skills, mine, pub && pub.plan]);
+    if (sig === guide.sig) return;
+    guide.sig = sig;
+    guide.list.replaceChildren(h("p.c-sub", "대장의 원소가 미션의 원소와 같으면 출전 점수 20점, 다르면 10점이에요. 특기는 대장으로 나갔을 때 쓸 수 있어요."),
+      ...E.ELEMENTS.map((el, i) => h("section.ci-el.e" + i, h("div.ci-top", h("h3", el.icon + " " + el.name + " 원소"), h("span", "유리한 미션: " + (E.MISSIONS.filter((m) => m.el === i && (!pub || pub.plan.includes(m.id))).map((m) => m.name).join(", ") || "이번엔 없음"))),
+        ...E.SIGNS.map((s, k) => k).filter((k) => E.elementOf(k) === i).map((k) => { const s = skill(k); return h("div.ci-row" + (k === mine ? ".me" : ""), face(k), h("div", h("div.ci-name", h("b", E.SIGNS[k].name), k === mine ? h("em", "나") : null, h("span", day(E.SIGNS[k].from) + "~" + day(E.SIGNS[k].to))), h("div.ci-skill", s.name), h("p", s.text, s.info ? h("small", "숫자·선택을 겨루는 미션에서만") : null))); }))));
+  }
   let P = null;
   function token() {
     let t = store.get("starcrew-token");
@@ -44,6 +96,7 @@
       const mine = (P = { el, ctx, me: null, key: null, sig: null, form: {}, alive: true, busy: false, token: P ? P.token : token(), last: 0, wait: 0, buzzed: null });
       mine.tick = setInterval(() => tick(mine), 250);
       el.onfocusout = () => { mine.hold = Date.now() + 500; }; // 입력칸에서 나오며 누른 버튼이 사라지지 않게 잠깐 기다립니다
+      guideOn(mine);
     },
     update(ctx) {
       const pub = pubOf(ctx);
@@ -57,7 +110,7 @@
       }
       draw(P);
     },
-    unmount() { P.alive = false; clearInterval(P.tick); P.el.onfocusout = null; theme(false); },
+    unmount() { P.alive = false; clearInterval(P.tick); P.el.onfocusout = null; guideOff(); theme(false); },
   };
   function tick(p) {
     const pub = pubOf(p.ctx);
@@ -107,6 +160,7 @@
   function draw(p) {
     const pub = pubOf(p.ctx), me = p.me;
     if (pub) skills = pub.skills;
+    drawGuide(p);
     const open = !!pub && ["MEET", "SKILL", "VOTE"].includes(pub.phase) && remain(pub) > 0;
     const shown = !!pub && !!pub.at && now() > pub.at + STAGE[2] + 800;
     const scene = pub ? pub.run + pub.phase + pub.round + open : "";
@@ -155,7 +209,7 @@
   // 내 캐릭터 카드
   const myCard = (me, extra) => { const s = E.SIGNS[me.sign], k = skill(me.sign); return box(face(me.sign, ".big"), h("div.c-role", s.title), h("div.c-title", s.name), elTag(E.elementOf(me.sign), E.ELEMENTS[E.elementOf(me.sign)].name + " 원소"),
     h("div.c-skill", h("b", "특기 · " + k.name), h("span", k.text), k.info ? h("small", "우리 100명 · 용암 다리 · 이상한 무인도 · 욕심쟁이 동굴에서만 쓸 수 있어요") : null), extra); };
-  const crewList = (me, outs) => h("div.cc.left", h("h3", me.team_name + " 원정대"), h("div.c-crew", ...me.crew.map((x) => h("div" + (x.me ? ".me" : ""), face(x.sign), h("b", x.name), h("span", x.sign == null ? "별자리 고르는 중" : !x.ready ? "입장 전" : outs && x.now ? "이번에 출전" : outs && x.outs ? "출전 " + x.outs + "번 ✓" : skill(x.sign).name)))));
+  const crewList = (me, outs) => h("div.cc.left", h("h3", me.team_name + " 원정대"), h("div.c-crew", ...me.crew.map((x) => h("div" + (x.me ? ".me" : ""), face(x.sign), h("b", x.name), h("span", x.sign == null ? "별자리 고르는 중" : !x.ready ? "입장 전" : outs && x.now ? "이번에 출전" : outs && x.outs ? "출전 " + x.outs + "번 ✓" : skill(x.sign).name)))), h("button.linklike", { type: "button", onclick: () => openGuide(P) }, "ⓘ 별자리 원소와 특기 한눈에 보기"));
   const missionCard = (pub, m) => box(h("div.c-round", pub.round + " / " + pub.rounds + " 라운드"), h("div.c-emoji", m.icon), h("div.c-title", m.name), elTag(m.el, E.ELEMENTS[m.el].name + " 원소에게 유리"), h("p.c-sub", m.rule));
   const timerRow = (pub, label) => h("div.c-timer", h("span", label), h("b", { "data-timer": "1" }, clock(remain(pub))), pub.left != null ? h("em", "일시정지") : null);
 
