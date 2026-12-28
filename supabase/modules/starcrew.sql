@@ -47,12 +47,15 @@ create table if not exists public.starcrew_answers (
   round   integer not null,
   team_no integer not null,
   data    jsonb,          -- 결정 {"v": …}
-  alt     jsonb,          -- 물병자리의 두 번째 답
+  alt     jsonb,          -- 특기 '답 두 개'의 두 번째 답
   rank    jsonb,          -- 대장의 가치관 순위
   info    text,           -- 특기로 알아낸 것
+  aim     integer,        -- 특기로 지목한 조
   pid     text,           -- 비어 있으면 진행자가 대신 입력
   primary key (run, round, team_no)
 );
+
+alter table public.starcrew_answers add column if not exists aim integer;
 
 create table if not exists public.starcrew_votes (
   run     text not null,
@@ -227,7 +230,7 @@ begin
   if phase in ('MEET', 'SKILL', 'VOTE', 'REVEAL') then
     select * into a from public.starcrew_answers x where x.run = r and x.round = n and x.team_no = me.team_no;
     -- 가치관 순위: 결과가 나오기 전에는 대장에게 조의 답을, 조원에게 대장의 순위를 보이지 않습니다
-    out := out || jsonb_build_object('sent', a.data is not null, 'ranked', a.rank is not null, 'info', a.info, 'alt', a.alt,
+    out := out || jsonb_build_object('sent', a.data is not null, 'ranked', a.rank is not null, 'info', a.info, 'alt', a.alt, 'aim', a.aim,
       'answer', case when m = 'values' and role = 1 and phase <> 'REVEAL' then null else a.data end,
       'rank', case when role = 1 or phase = 'REVEAL' then a.rank end);
     select s.state -> 'r' -> n::text into st from public.starcrew_state s where s.run = r;
@@ -366,8 +369,8 @@ begin
     raise exception '답을 다시 확인해 주세요';
   end if;
   if coalesce(p_alt, false) then
-    if (c ->> 'role')::integer <> 1 or c ->> 'my_sign' is distinct from '10' or m not in ('hundred', 'lava', 'island', 'cave') then
-      raise exception '두 번째 답은 물병자리 대장만 낼 수 있어요';
+    if (c ->> 'role')::integer <> 1 or c -> 'skills' -> (c ->> 'my_sign')::integer ->> 'fx' is distinct from 'alt' or m not in ('hundred', 'lava', 'island', 'cave') then
+      raise exception '두 번째 답을 낼 수 있는 특기가 아니에요';
     end if;
     insert into public.starcrew_answers (run, round, team_no, alt) values (c ->> 'run', p_round, no, d)
     on conflict (run, round, team_no) do update set alt = excluded.alt;
@@ -401,31 +404,46 @@ begin
 end;
 $$;
 
--- 정보를 보는 특기(쌍둥이, 천칭, 전갈). 회의가 끝난 순간의 답을 보여 주고, 한 번만 쓸 수 있습니다.
+-- 특기 쓰기. 별자리마다의 특기는 공개 상태의 skills 에 있습니다(진행자가 바꿀 수 있음).
+--   지목하는 특기: 회의가 끝날 때까지 몇 번이든 바꿀 수 있습니다
+--   정보를 보는 특기: 회의가 끝난 순간의 답을 보여 주고, 한 번만 쓸 수 있습니다
 create or replace function public.wc_starcrew_skill(p_knox_id text, p_token text, p_round integer, p_team integer, p_a integer, p_b integer)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   c jsonb := public.starcrew_enter(p_knox_id, p_token, p_round);
   m text := c ->> 'mission';
   no text := c ->> 'my_team';
+  fx text := c -> 'skills' -> (c ->> 'my_sign')::integer ->> 'fx';
   s jsonb;
   opts jsonb;
   a integer;
   b integer;
   v text;
 begin
+  if fx in ('duel', 'steal', 'swap', 'share', 'ally', 'copy', 'bet') then
+    if c ->> 'phase' not in ('MEET', 'SKILL') or not public.starcrew_open(c) then
+      raise exception '지목이 마감되었어요';
+    elsif (c ->> 'role')::integer <> 1 then
+      raise exception '이번 라운드의 대장만 쓸 수 있어요';
+    elsif p_team is null or p_team::text = no or not coalesce((c -> 'playing') @> to_jsonb(p_team), false) or not coalesce((c -> 'playing') @> to_jsonb(no::integer), false) then
+      raise exception '다른 조를 골라 주세요';
+    end if;
+    insert into public.starcrew_answers (run, round, team_no, aim) values (c ->> 'run', p_round, no::integer, p_team)
+    on conflict (run, round, team_no) do update set aim = excluded.aim;
+    return public.wc_starcrew_me(p_knox_id, p_token);
+  end if;
   if c ->> 'phase' <> 'SKILL' or not public.starcrew_open(c) then
     raise exception '특기 시간이 끝났어요';
   elsif (c ->> 'role')::integer <> 1 then
     raise exception '이번 라운드의 대장만 쓸 수 있어요';
   end if;
   select x.state into s from public.starcrew_state x where x.run = c ->> 'run';
-  if c ->> 'my_sign' = '2' then
+  if fx = 'spy' then
     if p_team is null or p_team::text = no or s -> 'r' -> p_round::text -> 'peek' -> p_team::text is null then
       raise exception '다른 조를 골라 주세요';
     end if;
     v := (select t ->> 'name' from jsonb_array_elements(c -> 'teams') t where t ->> 'no' = p_team::text) || '의 선택: ' || (s -> 'r' -> p_round::text -> 'peek' -> p_team::text ->> 'spy');
-  elsif c ->> 'my_sign' = '6' then
+  elsif fx = 'scale' then
     opts := case m when 'hundred' then '["우리보다 많이 적은 조", "우리보다 적게 적은 조"]'::jsonb when 'island' then s -> 'content' -> 'island' -> 'items'
       when 'lava' then '["10점 다리", "20점 다리", "30점 다리", "40점 다리", "50점 다리"]'::jsonb else '["1층", "2층", "3층", "4층", "5층"]'::jsonb end;
     if p_a is null or p_b is null or p_a = p_b or least(p_a, p_b) < 0 or greatest(p_a, p_b) >= jsonb_array_length(opts) then
@@ -434,7 +452,7 @@ begin
     a := (s -> 'r' -> p_round::text -> 'peek' -> no -> 'counts' ->> p_a)::integer;
     b := (s -> 'r' -> p_round::text -> 'peek' -> no -> 'counts' ->> p_b)::integer;
     v := case when a = b then (opts ->> p_a) || ' = ' || (opts ->> p_b) || ' (똑같아요)' else '더 몰린 쪽: ' || (opts ->> case when a > b then p_a else p_b end) end;
-  elsif c ->> 'my_sign' = '7' then
+  elsif fx = 'danger' then
     v := s -> 'r' -> p_round::text -> 'peek' -> no ->> 'danger';
   end if;
   if v is null then
@@ -506,7 +524,7 @@ begin
     'people', coalesce((select jsonb_agg(jsonb_build_object('pid', x.pid, 'name', x.name, 'team_no', x.team_no, 'sign', x.sign, 'survey', x.survey, 'joined', x.token is not null,
                  'seen', floor(extract(epoch from clock_timestamp() - x.last_seen))) order by x.name, x.pid) from public.starcrew_people(v) x), '[]'::jsonb),
     'caps', coalesce((select jsonb_agg(jsonb_build_object('round', c.round, 'team_no', c.team_no, 'pos', c.pos, 'pid', c.pid)) from public.starcrew_caps c where c.run = v), '[]'::jsonb),
-    'answers', coalesce((select jsonb_agg(jsonb_build_object('round', a.round, 'team_no', a.team_no, 'data', a.data, 'alt', a.alt, 'rank', a.rank, 'info', a.info, 'pid', a.pid)) from public.starcrew_answers a where a.run = v), '[]'::jsonb),
+    'answers', coalesce((select jsonb_agg(jsonb_build_object('round', a.round, 'team_no', a.team_no, 'data', a.data, 'alt', a.alt, 'rank', a.rank, 'info', a.info, 'aim', a.aim, 'pid', a.pid)) from public.starcrew_answers a where a.run = v), '[]'::jsonb),
     'votes', coalesce((select jsonb_agg(jsonb_build_object('round', x.round, 'pid', x.pid, 'team_no', x.team_no)) from public.starcrew_votes x where x.run = v), '[]'::jsonb));
 end;
 $$;
@@ -555,7 +573,7 @@ begin
         select c.pid into old from public.starcrew_caps c where c.run = p_run and c.round = n and c.team_no = t and c.pos = 1;
         delete from public.starcrew_caps c where c.run = p_run and c.round = n and ((c.team_no = t and c.pos = 1) or c.pid = o ->> 'pid');
         if old is distinct from o ->> 'pid' then
-          update public.starcrew_answers set alt = null, rank = null, info = null, data = case when coalesce((o ->> 'wipe')::boolean, false) then null else data end
+          update public.starcrew_answers set alt = null, rank = null, info = null, aim = null, data = case when coalesce((o ->> 'wipe')::boolean, false) then null else data end
            where run = p_run and round = n and team_no = t;
         end if;
       end if;
@@ -567,6 +585,9 @@ begin
     elsif v = 'rank' then
       insert into public.starcrew_answers (run, round, team_no, rank) values (p_run, n, t, o -> 'rank')
       on conflict (run, round, team_no) do update set rank = excluded.rank where public.starcrew_answers.rank is null;
+    elsif v = 'aim' then
+      insert into public.starcrew_answers (run, round, team_no, aim) values (p_run, n, t, (o ->> 'aim')::integer)
+      on conflict (run, round, team_no) do update set aim = excluded.aim where public.starcrew_answers.aim is null;
     elsif v = 'vote' then
       insert into public.starcrew_votes (run, round, pid, team_no) values (p_run, n, o ->> 'pid', t) on conflict do nothing;
     elsif v = 'sign' then

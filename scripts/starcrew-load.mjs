@@ -69,7 +69,12 @@ class Phone {
     this.inspect(me, pub);
     const round = { p_round: pub.round }, maybe = (name, args) => this.call("wc_starcrew_" + name, { ...round, ...args }).then((x) => x, () => null);
     if (pub.phase === "BRIEF" && me.can) await maybe("captain", { p_on: true }); // 여럿이 한꺼번에 누릅니다
+    const skill = E.skillOf(pub.skills, me.sign == null ? this.sign : me.sign);
     if (pub.phase === "MEET") {
+      if (me.role === 1 && skill.aim) {
+        const to = (this.team % T) + 1, aim = () => maybe("skill", { p_team: to, p_a: null, p_b: null });
+        check((await Promise.all([aim(), aim()])).every((x) => x && x.aim === to), "지목한 조가 저장되지 않음");
+      }
       this.clues = me.clues;
       if (pub.mission === "values") {
         if (me.role === 1) await this.call("wc_starcrew_rank", { ...round, p_rank: [2, 0, 1, 4, 3] });
@@ -80,12 +85,12 @@ class Phone {
       }
     }
     if (pub.phase === "SKILL" && me.role === 1) {
-      if ([2, 6, 7].includes(this.sign)) {
+      if (skill.info && skill.fx !== "alt") {
         const use = () => maybe("skill", { p_team: (this.team % T) + 1, p_a: 0, p_b: 1 });
         const both = await Promise.all([use(), use()]);
         check(both.filter(Boolean).length === 1 && both.some((x) => x && x.info), "정보 특기가 정확히 한 번 쓰이지 않음");
       }
-      if (this.sign === 10) check((await maybe("answer", { p_data: { v: this.pick(pub) }, p_alt: true }) || {}).alt, "물병자리의 두 번째 답이 저장되지 않음");
+      if (skill.fx === "alt") check((await maybe("answer", { p_data: { v: this.pick(pub) }, p_alt: true }) || {}).alt, "두 번째 답이 저장되지 않음");
     }
     if (pub.phase === "VOTE" && me.lines.length) await this.call("wc_starcrew_vote", { ...round, p_line: me.lines[this.i % me.lines.length].i });
     this.done = pub.tick;

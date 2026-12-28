@@ -200,7 +200,7 @@
 .m-starcrew .cs h3 { margin: 0 0 6px; font-size: 30px; color: var(--gold-text); }
 .m-starcrew .cs-pairs { display: flex; flex-wrap: wrap; justify-content: center; gap: 18px; max-width: 1700px; }
 .m-starcrew .cs-pairs > div { padding: 20px 40px; border-radius: 40px; border: 2px solid var(--gold); font-size: 42px; font-weight: 700; white-space: nowrap; }
-.m-starcrew .cs-steps { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 22px; }
+.m-starcrew .cs-steps { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 16px; }
 .m-starcrew .cs-show { min-height: 96px; display: flex; align-items: center; justify-content: center; }
 .m-starcrew .cs-lines { display: flex; gap: 16px; }
 .m-starcrew .cs-lines > div { flex: 1 1 0; max-width: 570px; padding: 14px 22px; border-radius: 22px; background: rgba(255, 255, 255, 0.07); display: flex; flex-direction: column; gap: 4px; font-size: 24px; text-align: left; word-break: keep-all; overflow-wrap: anywhere; }
@@ -209,8 +209,8 @@
 .m-starcrew .cs-answer { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 26px; align-items: stretch; }
 .m-starcrew .cs-table { display: grid; gap: 10px 14px; align-content: center; }
 .m-starcrew .cs-table.two { grid-template-columns: 1fr 1fr; }
-.m-starcrew .cs-line { height: 84px; padding: 0 20px 0 12px; border-radius: 20px; background: rgba(255, 255, 255, 0.06); border: 2px solid rgba(255, 255, 255, 0.1); display: grid; grid-template-columns: 64px 104px minmax(0, 1fr) 100px; align-items: center; gap: 10px; text-align: left; }
-.m-starcrew .cs-line .cf { width: 64px; height: 64px; }
+.m-starcrew .cs-line { height: 74px; padding: 0 20px 0 12px; border-radius: 20px; background: rgba(255, 255, 255, 0.06); border: 2px solid rgba(255, 255, 255, 0.1); display: grid; grid-template-columns: 64px 104px minmax(0, 1fr) 108px; align-items: center; gap: 10px; text-align: left; }
+.m-starcrew .cs-line .cf { width: 60px; height: 60px; }
 .m-starcrew .cs-line .n { font-size: 28px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .m-starcrew .cs-line .a { display: flex; flex-direction: column; min-width: 0; }
 .m-starcrew .cs-line .a b { font-size: 26px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -227,7 +227,7 @@
 .m-starcrew .cs-rank { padding: 24px 30px; border-radius: 28px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12); text-align: left; }
 .m-starcrew .cs-rank h3 { margin-bottom: 10px; font-size: 34px; }
 .m-starcrew .cs-rank > div > div { display: grid; grid-template-columns: 50px minmax(0, 1fr) auto; align-items: center; height: 66px; font-size: 32px; }
-.m-starcrew .cs-rank .tight > div { height: 44px; font-size: 28px; }
+.m-starcrew .cs-rank .tight > div { height: 42px; font-size: 28px; }
 .m-starcrew .cs-rank i { font-style: normal; color: rgba(255, 255, 255, 0.7); }
 .m-starcrew .cs-rank span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .m-starcrew .cs-rank .top { color: var(--gold-text); font-weight: 800; }
@@ -292,3 +292,22 @@
 .admin .m-starcrew .ca-person .sel { width: 150px; }
 .admin .m-starcrew .ca-sent { overflow-wrap: anywhere; }
 .admin .m-starcrew .ca-rank em { white-space: nowrap; }
+
+/* 특기 */
+.m-starcrew .c-notes { width: 100%; display: flex; flex-direction: column; gap: 6px; }
+.m-starcrew .c-notes > div { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 14px; background: rgba(212, 175, 55, 0.12); font-size: 15px; line-height: 1.4; text-align: left; word-break: keep-all; }
+.m-starcrew .c-notes b { color: var(--gold-text); white-space: nowrap; }
+.m-starcrew :is(.c-notes b, .cs-acts em).minus { color: #ff9c8f; }
+.m-starcrew .cs-acts { display: flex; max-width: 100%; justify-content: center; align-items: center; gap: 14px; font-size: 24px; white-space: nowrap; }
+.m-starcrew .cs-acts > span { overflow: hidden; text-overflow: ellipsis; }
+.m-starcrew .cs-acts > b { color: var(--gold-text); }
+.m-starcrew .cs-acts span { padding: 4px 18px; border-radius: 26px; background: rgba(212, 175, 55, 0.14); }
+.m-starcrew .cs-acts em { font-style: normal; font-weight: 800; margin-left: 10px; color: var(--gold-text); }
+.admin .m-starcrew .ca-skills { margin: 8px 0 14px; }
+.admin .m-starcrew .ca-skill { display: grid; grid-template-columns: 120px 150px 160px 76px minmax(0, 1fr); align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid rgba(31, 37, 64, 0.1); }
+.admin .m-starcrew .ca-skill .sel { width: 100%; min-width: 0; box-sizing: border-box; }
+.admin .m-starcrew .ca-skill [hidden] { display: none; }
+@media (max-width: 860px) {
+  .admin .m-starcrew .ca-skill { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 76px; }
+  .admin .m-starcrew .ca-skill > b, .admin .m-starcrew .ca-say { grid-column: 1 / -1; }
+}

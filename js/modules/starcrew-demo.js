@@ -101,7 +101,7 @@
     if (st.phase === "BRIEF") out.can = can(g, p);
     if (["MEET", "SKILL", "VOTE", "REVEAL"].includes(st.phase)) {
       const a = E.answerOf(g, n, p.team_no) || {}, open = st.phase === "REVEAL";
-      Object.assign(out, { sent: !!a.data, ranked: !!a.rank, info: a.info || null, alt: a.alt || null, answer: R.id === "values" && role === 1 && !open ? null : a.data || null, rank: role === 1 || open ? a.rank || null : null });
+      Object.assign(out, { sent: !!a.data, ranked: !!a.rank, info: a.info || null, aim: a.aim == null ? null : a.aim, alt: a.alt || null, answer: R.id === "values" && role === 1 && !open ? null : a.data || null, rank: role === 1 || open ? a.rank || null : null });
       if (R.id === "case" && st.phase === "MEET") out.clues = R.clues[p.pid] || [];
       if (st.phase === "VOTE") {
         const b = R.ballots[p.pid] || [], v = g.votes.find((x) => x.round === n && x.pid === p.pid);
@@ -141,6 +141,11 @@
     },
     wc_starcrew_skill(a) {
       const g = G(), st = g.state, p = me(), x = E.answerOf(g, st.round, p.team_no);
+      if (posOf(g, p) === 1 && E.skillOf(st.r[st.round].skills, p.sign).aim) {
+        if (!["MEET", "SKILL"].includes(st.phase) || !open(st)) no("지목이 마감되었어요");
+        if (a.p_team === p.team_no || !st.r[st.round].nos.includes(a.p_team)) no("다른 조를 골라 주세요");
+        return E.apply(g, { op: "aim", round: st.round, team_no: p.team_no, aim: a.p_team });
+      }
       if (st.phase !== "SKILL" || !open(st)) no("특기 시간이 끝났어요");
       if (posOf(g, p) !== 1) no("이번 라운드의 대장만 쓸 수 있어요");
       if (x && x.info) no("특기는 이미 썼어요");

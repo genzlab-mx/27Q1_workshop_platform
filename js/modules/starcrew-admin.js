@@ -57,8 +57,8 @@
       h("input.sel.ca-find", { type: "search", placeholder: "이름이나 조 찾기", "aria-label": "이름이나 조 찾기", oninput: (e) => { filter = e.target.value.trim(); paint(); } })),
       h("details", h("summary", "별자리 한꺼번에 넣기"), h("div.stack", h("div.sub", "한 줄에 한 명씩 Knox ID와 별자리를 적거나 엑셀에서 두 칸을 복사해 붙여 넣으세요. '사자자리', '사자', '8/1' 모두 됩니다."), ui.paste, btn("", "별자리 넣기", pasteSigns))), ui.whoList);
     ui.people.append(ui.who);
-    ui.conf = h("section.glass"); ui.test = h("section.glass"); ui.end = h("section.glass"); ui.conf._form = true;
-    ui.set.append(h("div.cols", h("div.left", ui.conf), h("div.left", ui.test, ui.end)));
+    ui.conf = h("section.glass"); ui.test = h("section.glass"); ui.end = h("section.glass"); ui.skills = h("section.glass"); ui.conf._form = ui.skills._form = true;
+    ui.set.append(h("div.cols", h("div.left", ui.conf), h("div.left", ui.test, ui.end)), ui.skills);
     el.append(ui.err, ui.head, ui.seg, ui.play, ui.plan, ui.people, ui.set);
     refresh();
     let n = 0;
@@ -156,7 +156,7 @@
       data.length ? h("div.ca-board", ...data.map((d) => h("div.ca-team" + ((d.a && d.a.sent) || (!round && d.ready === d.total) ? ".on" : ""),
         h("div.between", h("b", d.t.name), h("span.sub", "접속 " + d.online + " · 입장 " + d.ready + "/" + d.total)),
         change ? h("label.sub", "대장" + (d.co ? " (부대장 " + d.co + ")" : "") + (d.cap && d.off && Z.run === "live" ? " · 접속 안 됨" : ""), sel(d.t.name + " 대장", [["", "아직 없음", true], ...d.members], d.cap || "", (v, s) => { s.blur(); act("captain", { team_no: d.t.no, pid: v }, null, d.t.name + " 대장을 바꿨어요"); })) : null,
-        round ? h("div.ca-sent", d.a && d.a.sent ? "● " + d.a.text + (d.a.proxy ? " (대리)" : "") : d.a && d.a.ranked ? "○ 순위 정함 · 답 기다리는 중" : "○ 미제출") : null,
+        round ? h("div.ca-sent", d.a && d.a.sent ? "● " + d.a.text + (d.a.proxy ? " (대리)" : "") : d.a && d.a.ranked ? "○ 순위 정함 · 답 기다리는 중" : "○ 미제출", d.a && d.a.aim ? h("div.sub", "◎ 특기로 " + d.a.aim + " 지목") : null) : null,
         id === "excuse" && round && d.a && d.a.sent ? h("div.row-btns", ["VOTE", "REVEAL"].includes(st.phase) ? h("span.sub", d.votes + "표") : null, btn(".ghost.small", d.hidden ? "숨김 · 다시 보이기" : "이 변명 숨기기", (b) => act("hide", { team_no: d.t.no, on: !d.hidden }, b))) : null,
         write ? h("div.row-btns", btn(".ghost.small", "답 대신 입력", () => proxy(d, id, st)), d.clues ? btn(".ghost.small", "단서 다시 나누기", (b) => act("redeal", { team_no: d.t.no }, b, d.t.name + "에서 지금 접속한 사람에게 단서를 다시 나눴어요")) : null) : null))) : h("div.empty", "명단에 조가 없어요. '명단 · 조' 탭에서 먼저 조를 나눠 주세요."),
     ]);
@@ -180,7 +180,7 @@
   }
 
   // ── 미션 ──
-  const minutes = (st) => Math.round((600 + st.plan.reduce((a, id) => { const m = E.mission(id); return a + 90 + st.settings.meet + m.extra + (m.info ? st.settings.skill : 0) + (id === "excuse" ? st.settings.vote : 0); }, 0)) / 60);
+  const minutes = (st) => Math.round((600 + st.plan.reduce((a, id) => { const m = E.mission(id); return a + 100 + st.settings.meet + m.extra + (m.info ? st.settings.skill : 0) + (id === "excuse" ? st.settings.vote : 0); }, 0)) / 60);
   function drawPlan(st) {
     const save = (plan, b) => act("plan", { plan }, b, "미션 순서를 저장했어요"), done = st.round, off = E.MISSIONS.filter((m) => !st.plan.includes(m.id));
     fill(ui.order, [st.plan, st.round, st.phase, st.settings], () => [h("h2", "미션 순서"), h("div.sub", st.plan.length + "라운드 · 약 " + minutes(st) + "분. 시간이 모자라면 미션을 빼세요. 라운드가 조원 수보다 적으면 부대장이 함께 나가요."),
@@ -233,7 +233,28 @@
   }
 
   // ── 설정 · 마무리 ──
+  const KINDS = [["다른 조 지목 (회의하면서 고름)", (f) => f.aim], ["엿보기 · 답 두 개 (숫자·선택을 겨루는 4개 미션에서만)", (f) => f.info], ["저절로 적용", (f) => !f.aim && !f.info && !f.own], ["직접 쓰기 (진행자가 말로 진행, 점수는 '점수 직접 고치기'로)", (f) => f.own]];
+  function drawSkills(st) {
+    fill(ui.skills, [st.skills], () => {
+      const now = st.skills || E.SKILLS;
+      const rows = E.SIGNS.map((s, i) => {
+        const k = now[i], say = h("div.sub");
+        const name = h("input.sel", { type: "text", value: k.name, maxLength: 10, "aria-label": s.name + " 특기 이름" });
+        const fx = h("select.sel", { "aria-label": s.name + " 효과", onchange: () => { v.value = E.FX[fx.value].v || ""; show(); } }, ...KINDS.map(([t, is]) => h("optgroup", { label: t }, ...Object.keys(E.FX).filter((x) => is(E.FX[x])).map((x) => h("option", { value: x, selected: x === k.fx }, E.FX[x].name)))));
+        const v = h("input.sel", { type: "number", min: 1, max: 50, value: k.v == null ? "" : k.v, "aria-label": s.name + " 점수", oninput: () => show() });
+        const text = h("input.sel", { type: "text", maxLength: 60, value: k.text || "", placeholder: "예: 회의 중 진행자에게 질문 한 번 하기", "aria-label": s.name + " 설명" });
+        const show = () => { const f = E.FX[fx.value]; v.hidden = !f.v; text.hidden = !f.own; say.hidden = !!f.own; say.textContent = f.own ? "" : f.text(Number(v.value) || 0); };
+        show();
+        return { el: h("div.ca-skill", h("b", s.icon + "\uFE0E " + s.name), name, fx, h("div.ca-num", v), h("div.ca-say", say, text)), read: () => ({ fx: fx.value, name: name.value, v: v.value === "" ? null : Number(v.value), text: text.value }) };
+      });
+      const save = async (extra, b, done) => { if (await act("skills", extra, b, done)) { document.activeElement.blur(); forced(ui.skills); paint(); } };
+      return [h("h2", "별자리 특기"), h("div.sub", "이름과 효과를 바꾸면 휴대폰 안내와 점수 계산이 함께 바뀝니다. 회의가 이미 시작된 라운드는 그대로 두고 다음 라운드부터 적용해요."),
+        h("div.ca-skills", ...rows.map((r) => r.el)),
+        h("div.row-btns", btn("", "특기 저장", (b) => save({ skills: rows.map((r) => r.read()) }, b, "특기를 저장했어요")), btn(".ghost", "기본 특기로", async (b) => { if (await ctx.ask("12개 특기를 모두 처음 상태로 되돌릴까요?", "되돌리기")) save({ reset: true }, b, "기본 특기로 되돌렸어요"); }))];
+    });
+  }
   function drawSettings(st) {
+    drawSkills(st);
     fill(ui.conf, st.settings, () => {
       const s = st.settings, num = (label, v) => { const i = h("input.sel", { type: "number", value: v }); return [h("label.sub", label, i), i]; };
       const [a, meet] = num("회의 시간(초)", s.meet), [b, skill] = num("특기 시간(초)", s.skill), [c, vote] = num("변명 투표 시간(초)", s.vote);
