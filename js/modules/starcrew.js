@@ -3,7 +3,6 @@
 (function () {
   const WS = window.WS, E = window.StarcrewEngine;
   const { h, store } = WS;
-  const STAGE = [900, 2800, 4600, 7200];              // 답 → 문제 점수 → 합계 → 순위가 나오는 시간(ms)
   const signed = (n) => (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n);
   const clock = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
   const face = (sign, cls) => (sign == null ? h("span.cf.none" + (cls || ""), "?") : h("img.cf" + (cls || ""), { src: "assets/starcrew/" + E.SIGNS[sign].id + ".svg", alt: E.SIGNS[sign].name, draggable: false }));
@@ -159,7 +158,7 @@
     if (pub) skills = pub.skills;
     drawGuide(p);
     const open = !!pub && ["MEET", "SKILL", "VOTE"].includes(pub.phase) && remain(pub) > 0;
-    const shown = !!pub && !!pub.at && now() > pub.at + STAGE[2] + 800;
+    const shown = !!pub && !!pub.at && now() > pub.at + E.revealPlan(pub.results).end + 800;
     const scene = pub ? pub.run + pub.phase + pub.round + open : "";
     // 바뀐 것이 있을 때만, 글을 적는 중이 아닐 때만 다시 그립니다. 키보드가 닫히거나 글자가 날아가지 않습니다.
     const a = document.activeElement, typing = a && p.el.contains(a) && /^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName);
@@ -245,7 +244,7 @@
     REVEAL(p, pub, me, is) {
       const m = E.mission(pub.mission), r = (pub.results || []).find((x) => x.no === me.team_no), round = h("div.c-round", pub.round + " 라운드 · " + m.name);
       if (!r) return [round, say("결과 공개 중", "앞쪽 화면을 봐 주세요!")];
-      if (!is.shown) return [round, say("두구두구…", "앞쪽 화면을 봐 주세요!")];
+      if (!is.shown) return [round, say("두구두구…", "앞쪽 화면에서 특기가 발동돼요!")];
       const rank = pub.ranking.find((x) => x.no === me.team_no);
       return [round, box(h("div.c-cap", face(r.sign, ".mid"), h("div", h("span", "우리 조 점수"), h("div.c-big" + (r.total < 0 ? ".minus" : ""), signed(r.total) + "점"))),
         h("div.c-sums", h("div", h("span", "문제 점수"), h("b", signed(r.dec))), h("div", h("span", "특기 점수"), h("b", signed(r.skill)))),
@@ -392,7 +391,7 @@
       mine.timers.push(setInterval(load, 2000), setInterval(() => beat(mine), 200));
     },
     update() { paint(V); },
-    unmount() { V.alive = false; V.timers.forEach(clearInterval); clearTimeout(V.later); V.sound.close(); theme(false); },
+    unmount() { V.alive = false; V.timers.forEach(clearInterval); clearTimeout(V.later); (V.fx || []).forEach(clearTimeout); V.sound.close(); theme(false); },
   };
   function beat(v) {
     const pub = pubOf(v.ctx), t = v.body.querySelector("[data-timer]");
@@ -414,6 +413,7 @@
       v.live = null;
       v.beeped = null;
       clearTimeout(v.later);
+      (v.fx || []).forEach(clearTimeout);
       v.body.className = "cs p-" + (pub ? pub.phase.toLowerCase() : "none");
       v.body.replaceChildren(...(pub ? SHOW[pub.phase](v, pub, before) : [h("div.cs-title", "별자리 원정대")]).filter(Boolean));
       if (pub && pub.run === "rehearsal") v.body.append(h("div.cs-test", "리허설"));
@@ -464,6 +464,55 @@
     }
   }
 
+  // ── 특기 연출 ──
+  const EMOJI = { duel: "⚔️", steal: "🪝", swap: "🔀", share: "⚖️", ally: "🤝", copy: "🪞", bet: "🔮", shield: "🛡️", floor: "🧱", baton: "📣", top: "👑", comfort: "🌱", neighbor: "💛", plus: "✨", gamble: "🎯" };
+  const sayAct = (pub, a) => [face(a.sign), h("div", h("span", nameOf(pub, a.no) + (a.fx === "baton" ? " 지난 대장의 " : "의 ") + "특기 "), h("b", (EMOJI[a.fx] || "✨") + " " + a.sk)), h("strong", a.t + (/[!?요]$/.test(a.t) ? "" : "!"))];
+  // 한 특기: 알림 → 움직임(20%) → 점수 반영(66%)
+  function playAct(v, wrap, rows, a, time, land) {
+    const A = rows[a.no], T = a.to != null && a.to !== a.no ? rows[a.to] : null, later = (ms, fn) => v.fx.push(setTimeout(() => { if (wrap.isConnected) fn(); }, ms));
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches, D = time * 0.46, start = time * 0.2;
+    A.el.classList.add("hot");
+    if (T) T.el.classList.add("hot");
+    v.sound.play("cast");
+    // 화면 크기에 맞춰 줄어든 비율을 되돌려 위치를 잽니다
+    const spot = (el) => { const w = wrap.getBoundingClientRect(), k = w.width / wrap.offsetWidth, r = el.getBoundingClientRect(); return { x: (r.left + r.width / 2 - w.left) / k, y: (r.top + r.height / 2 - w.top) / k }; };
+    const own = (w) => signed(w.r.dec); // 특기는 문제 점수로 계산하므로 날아가는 숫자도 문제 점수입니다
+    const mid = (p, q) => ({ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 });
+    // path: [[위치, 언제(0~1), 크기, 투명도]]
+    const fly = (what, path, ms, cls) => {
+      const el = typeof what === "string" ? h("b.cs-fly" + (cls || ""), what) : h("b.cs-fly.face", what);
+      wrap.append(el);
+      el.animate(path.map(([p, offset, scale, opacity]) => ({ offset, opacity: opacity == null ? 1 : opacity, transform: "translate(" + p.x + "px," + p.y + "px) translate(-50%,-50%) scale(" + (scale || 1) + ")", easing: "ease-in-out" })), { duration: ms, fill: "both" });
+      later(ms, () => el.remove());
+      return el;
+    };
+    // 두 곳 사이를 휘어서 오갑니다. bend: 휘는 쪽
+    const arc = (p, q, bend) => { const m = mid(p, q), L = Math.hypot(q.x - p.x, q.y - p.y) || 1, b = bend * Math.min(150, 50 + L * 0.2); return [[p, 0, 1], [{ x: m.x + (q.y - p.y) / L * b, y: m.y - (q.x - p.x) / L * b }, 0.5, 1.45], [q, 1, 1]]; };
+    const burst = (what, p, ms, cls) => fly(what, [[p, 0, 0.3, 0], [p, 0.3, 1.5], [p, 0.75, 1.25], [p, 1, 1.1, 0]], ms, ".big" + (cls || ""));
+    const away = (...list) => { list.forEach((x) => x.el.classList.add("away")); };
+    if (!still) later(start, () => {
+      const p = spot(A.p), q = T && spot(T.p), icon = EMOJI[a.fx] || "✨", gain = (a.ch.find(([no]) => no === a.no) || [0, 0])[1];
+      if (a.stop) { fly(icon, [[p, 0, 1], [q, 0.55, 1.4], [mid(p, q), 0.8, 1.1], [mid(p, q), 1, 0.6, 0]], D * 1.3, ".big"); later(D * 0.55, () => { burst("🛡️", q, D * 1.1); v.sound.play("block"); }); }
+      else if (!T) burst(icon, p, D * 1.1);
+      else if (a.fx === "swap") { away(A, T); fly(own(A), arc(p, q, 1), D); fly(own(T), arc(q, p, 1), D); }
+      else if (a.fx === "share") {
+        const m = mid(p, q), one = fly(own(A), [[p, 0], [m, 0.42, 1.3], [m, 0.58, 1.3], [p, 1]], D), two = fly(own(T), [[q, 0], [m, 0.42, 1.3], [m, 0.58, 1.3], [q, 1]], D);
+        away(A, T);
+        burst(icon, { x: m.x, y: m.y - 74 }, D);
+        later(D * 0.5, () => { const half = Math.trunc((T.r.dec - A.r.dec) / 2); one.textContent = signed(A.r.dec + half); two.textContent = signed(T.r.dec - half); });
+      } else if (a.fx === "copy") fly(own(T), arc(q, p, 1), D, ".ghost");
+      else if (a.fx === "duel") {
+        const f = spot(A.el.firstChild), g = spot(T.el.firstChild), m = mid(f, g), side = f.x === g.x ? 0 : 50, up = side ? 0 : 50, c = (s) => ({ x: m.x + s * side * Math.sign(f.x - g.x), y: m.y + s * up * Math.sign(f.y - g.y) });
+        fly(A.el.firstChild.cloneNode(), [[f, 0], [c(1), 0.4, 1.7], [c(2.2), 0.55, 1.6], [c(1), 0.68, 1.8], [f, 1]], D);
+        fly(T.el.firstChild.cloneNode(), [[g, 0], [c(-1), 0.4, 1.7], [c(-2.2), 0.55, 1.6], [c(-1), 0.68, 1.8], [g, 1]], D);
+        later(D * 0.36, () => burst(icon, m, D * 0.6));
+      } else if (a.fx === "ally") { const m = mid(p, q); fly("💛", [[p, 0], [m, 0.5, 1.2], [m, 1, 0.5, 0]], D); fly("💛", [[q, 0], [m, 0.5, 1.2], [m, 1, 0.5, 0]], D); later(D * 0.4, () => burst(icon, m, D * 0.8)); }
+      else if (a.fx === "neighbor") fly(icon, arc(q, p, 1), D, ".big");
+      else { fly(icon, arc(p, q, 1), D * 0.48, ".big"); later(D * 0.5, () => fly(a.fx === "bet" ? "👑" : signed(gain), arc(q, p, 1), D * 0.5, a.fx === "bet" ? ".big" : "")); } // 가로채기, 1등 예언
+    });
+    later(still ? start : start + D, () => { [A, T].forEach((w) => w && w.el.classList.remove("away")); land(); if (!a.stop) v.sound.play("land"); });
+  }
+
   const SHOW = {
     LOBBY(v, pub) {
       const tile = h("div.qr-tile");
@@ -501,21 +550,60 @@
       v.live = (b) => { n.textContent = b.voted + "명"; };
       return [tags(pub), h("div.cs-title", "가장 웃긴 변명에 투표하세요!"), h("div.cs-timer.huge", { "data-timer": "1" }, clock(remain(pub))), h("div.cs-text.big", "투표한 사람 ", n), h("div.cs-text", "저마다 다른 조의 변명이 이름 없이 보입니다")];
     },
+    // 답 → 문제 점수 → 특기 하나씩 → 순위. 새로고침해도 서버 시각에 맞춰 이어집니다.
     REVEAL(v, pub) {
-      const el = h("div.cs-answer", h("div.cs-table" + (pub.results.length > 7 ? ".two" : ""), ...pub.results.map((r) => h("div.cs-line" + (r.dec > 0 ? ".ok" : ""), face(r.sign), h("span.n", nameOf(pub, r.no)),
-        h("span.a", h("b.s1" + (r.text.length > 13 ? ".long" : ""), r.text), h("small", h("span.s2", "문제 " + r.dec), h("span.s3" + (r.skill ? ".sk" : ""), "특기 " + signed(r.skill)))), h("b.p.s3" + (r.total < 0 ? ".minus" : ""), signed(r.total))))),
-        h("div.cs-rank.s4", h("h3", "누적 순위"), h("div" + (pub.ranking.length > 8 ? ".tight" : ""), ...pub.ranking.map((r) => h("div" + (r.rank === 1 ? ".top" : ""), h("i", String(r.rank)), h("span", r.name), h("b", String(r.score)))))));
-      const sum = h("div.cs-show.s2", summary(pub)), acts = pub.results.flatMap((r) => r.notes.map((n) => ({ ...n, no: r.no }))).sort((a, b) => Math.abs(b.p) - Math.abs(a.p)),
-        wrap = h("div.cs-steps", sum, el, acts.length ? h("div.cs-acts.s3", h("b", "✨ 특기"), ...acts.slice(0, 3).map((n) => h("span", nameOf(pub, n.no) + " · " + n.t, n.p ? h("em" + (n.p < 0 ? ".minus" : ""), signed(n.p)) : null))) : null);
-      // 답 → 문제 점수 → 합계 → 순위. 새로고침해도 서버 시각에 맞춰 이어집니다.
+      const plan = E.revealPlan(pub.results), rows = {};
+      const table = h("div.cs-table" + (pub.results.length > 7 ? ".two" : ""), ...pub.results.map((r) => {
+        const sk = h("span.s3"), p = h("b.p.s2"), el = h("div.cs-line" + (r.dec > 0 ? ".ok" : ""), face(r.sign), h("span.n", nameOf(pub, r.no)),
+          h("span.a", h("b.s1" + (r.text.length > 13 ? ".long" : ""), r.text), h("small", h("span.s2", "문제 " + r.dec), sk)), p);
+        rows[r.no] = { r, el, sk, p, skill: null };
+        return el;
+      }));
+      const rank = h("div.cs-rank.s4", h("h3", "누적 순위"), h("div" + (pub.ranking.length > 8 ? ".tight" : ""), ...pub.ranking.map((r) => h("div" + (r.rank === 1 ? ".top" : ""), h("i", String(r.rank)), h("span", r.name), h("b", String(r.score))))));
+      const say = h("div.cs-say"), wrap = h("div.cs-steps", h("div.cs-head", h("div.cs-show.s2", summary(pub)), say), h("div.cs-answer", table, rank));
+      // 특기 n 개를 적용한 뒤의 점수. 끝에는 언제나 서버가 계산한 값을 그대로 씁니다.
+      const after = [Object.fromEntries(pub.results.map((r) => [r.no, 0]))];
+      plan.acts.forEach((x, i) => { const s = { ...after[i] }; x.ch.forEach(([no, d]) => { s[no] += d; }); after.push(s); });
+      const show = (n, pop) => Object.values(rows).forEach((w) => {
+        const skill = n < 0 ? w.r.skill : after[n][w.r.no], d = skill - w.skill, first = w.skill === null;
+        if (!first && !d) return;
+        w.skill = skill;
+        w.sk.textContent = "특기 " + signed(skill);
+        w.sk.classList.toggle("sk", !!skill);
+        const total = n < 0 ? w.r.total : w.r.dec + skill;
+        w.p.textContent = signed(total);
+        w.p.classList.toggle("minus", total < 0);
+        if (!pop || first) return;
+        w.el.classList.add(d > 0 ? "gain" : "hurt");
+        const tip = h("em.cs-tip" + (d < 0 ? ".minus" : ""), signed(d));
+        w.el.append(tip);
+        v.fx.push(setTimeout(() => tip.remove(), 1500));
+      });
+      const calm = () => { wrap.classList.remove("acting"); Object.values(rows).forEach((w) => { w.el.classList.remove("hot", "gain", "hurt", "away"); }); };
+      v.fx = [];
       const step = () => {
-        const t = now() - pub.at, n = STAGE.filter((x) => t >= x).length;
-        if (n && n !== v.shown && t < STAGE[3] + 1500) v.sound.play(n === 3 ? "good" : "tick");
+        const t = now() - pub.at, { begin, each, end, acts } = plan;
+        const n = t < 900 ? 0 : t < 2800 ? 1 : t < begin ? 2 : t < end ? 3 : 4, i = n === 3 ? Math.min(acts.length - 1, Math.floor((t - begin) / each)) : -1;
+        if (n && n !== v.shown && n !== 3 && t < end + 1500) v.sound.play(n === 4 ? "good" : "tick");
         v.shown = n;
         wrap.dataset.step = n;
-        if (n < STAGE.length) v.later = setTimeout(step, Math.max(60, STAGE[n] - t));
+        let next = n === 0 ? 900 : n === 1 ? 2800 : n === 2 ? begin : begin + (i + 1) * each;
+        if (n < 3) show(0);
+        else if (n === 4) { calm(); show(-1); return; }
+        else if (i !== v.act) {
+          v.act = i;
+          calm();
+          const late = t - begin - i * each;
+          show(late < 500 ? i : i + 1);
+          say.replaceChildren(...sayAct(pub, acts[i]));
+          wrap.classList.add("acting");
+          if (late < 500) playAct(v, wrap, rows, acts[i], each - late, () => show(i + 1, true));
+        }
+        v.later = setTimeout(step, Math.max(40, next - (now() - pub.at)));
       };
       v.shown = 0;
+      v.act = -1;
+      show(0);
       step();
       return [tags(pub), wrap];
     },
@@ -551,6 +639,7 @@
     const SOUNDS = {
       tick: () => note(880, 0, 0.12), end: () => { note(330, 0, 0.35, 0.2, "triangle"); note(220, 0.18, 0.6, 0.2, "triangle"); },
       flip: () => [392, 523, 659, 784].forEach((f, i) => note(f, 0.5 + i * 0.09, 0.3)), good: () => [523, 659, 784, 1047].forEach((f, i) => note(f, i * 0.1, 0.5)),
+      cast: () => [440, 660, 990].forEach((f, i) => note(f, i * 0.06, 0.22, 0.12, "triangle")), land: () => { note(784, 0, 0.3); note(1175, 0.07, 0.35); }, block: () => { note(180, 0, 0.3, 0.22, "square"); note(120, 0.08, 0.4, 0.2, "triangle"); },
     };
     const self = {
       hint, _on: false,

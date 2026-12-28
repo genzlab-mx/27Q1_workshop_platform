@@ -167,3 +167,16 @@ test("설문 질문을 고치면 답을 다시 받는다", () => {
   const G = game(); go(G, "content", { id: "hundred", content: { questions: ["가", "나", "다"], pick: 1 } });
   assert.ok(G.people.every((p) => p.survey === null)); assert.throws(() => { until(G, "MEET"); }, /설문/);
 });
+test("발표 연출: 차례대로 더하면 서버가 계산한 점수와 같다", () => {
+  const ids = Object.keys(E.FX);
+  for (let g = 0; g < 400; g++) {
+    const n = 3 + (g % 11), pick = (k) => Math.floor(Math.random() * k), fx = {}, aims = {}, last = {};
+    nos(Math.min(n, 11)).forEach((no) => { const f = ids[pick(ids.length)]; fx[no] = [f, E.FX[f].v]; aims[no] = 1 + pick(n); last[no] = { dec: pick(2) * 10, fx: pick(2) ? "baton" : "plus", v: 15, sign: 9, sk: "큰 그림" }; });
+    const res = fight(fx, nos(Math.min(n, 11)).map(() => 1 + pick(5)), { aims, last }), plan = E.revealPlan(res), sum = {};
+    plan.acts.forEach((a) => { assert.ok(a.t && a.sk && a.sign != null); a.ch.forEach(([no, d]) => { sum[no] = (sum[no] || 0) + d; }); });
+    res.forEach((x) => assert.equal(sum[x.no] || 0, x.skill));
+    assert.ok(plan.end <= 4600 + 22 * 1600);
+  }
+  const s = E.revealPlan(fight({ 2: ["swap"] }, [3, 1, 5], { aims: { 2: 1 } }));
+  assert.deepEqual(s.acts.map((a) => [a.no, a.to, a.ch]), [[2, 1, [[2, 20], [1, -20]]]]); assert.equal(E.revealPlan([{ no: 1 }]).end, 4600);
+});

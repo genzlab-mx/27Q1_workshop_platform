@@ -114,7 +114,7 @@
         Z.run === "rehearsal" ? h("div.sub.warn", h("b", "리허설 중"), " · 가짜 참가자 100명이에요. 실제 참가자와 점수에는 영향이 없습니다. 끝나면 '설정 · 마무리'에서 리허설을 끝내 주세요.") : null,
         active() ? null : h("div.between.sub.warn", h("span", "지금 다른 프로그램이 진행 중이라 참가자에게 게임이 보이지 않아요."), btn(".coral", "모든 화면에 게임 띄우기", (b) => ctx.api("set_program", { program: "starcrew" }, b))),
         h("div.between", h("div", h("div.ca-phase", (m ? st.round + "/" + st.plan.length + " " + m.icon + " " + m.name + " · " : "") + E.PHASES[st.phase] + (st.phase === "RESULTS" ? " " + st.award + "/" + E.awardList(st).length : "")),
-          h("div.sub", !m ? (st.phase === "LOBBY" && st.plan.includes("hundred") ? "우리 100명 설문 답 " + Z.surveyed + "명" : "") : m.id === "hundred" ? "정답 " + (R.truth == null ? "은 회의를 시작할 때 정해져요 (설문 답 " + Z.surveyed + "명)" : R.truth + "명 / " + R.n + "명") + " · 진행자만 보세요" : Z.caseAnswer ? "정답: " + Z.caseAnswer + " · 진행자만 보세요" : m.rule)),
+          h("div.sub", !m ? (st.phase === "LOBBY" && st.plan.includes("hundred") ? "우리 100명 설문 답 " + Z.surveyed + "명" : "") : m.id === "hundred" ? "정답 " + (R.truth == null ? "은 회의를 시작할 때 정해져요 (설문 답 " + Z.surveyed + "명)" : R.truth + "명 / " + R.n + "명") + " · 진행자만 보세요" : Z.caseAnswer ? "정답: " + Z.caseAnswer + " · 진행자만 보세요" : m.rule), st.phase === "REVEAL" && R.results ? h("div.sub", "발표 화면에서 결과와 특기를 차례로 보여 줍니다. 약 " + Math.round(E.revealPlan(R.results).end / 1000 + 2) + "초 걸리니, 누적 순위가 나온 뒤에 넘겨 주세요.") : null),
         timer ? h("div.ca-timer", { "data-timer": "1" }, clock(left())) : null),
         timer ? h("div.row-btns", btn(".ghost", paused ? "▶ 이어서" : "⏸ 일시정지", (b) => act("timer", { do: paused ? "resume" : "pause" }, b)), btn(".ghost", "+30초", (b) => act("timer", { do: "add" }, b)), btn(".ghost", "즉시 종료", (b) => act("timer", { do: "end" }, b)),
           m && m.id === "case" && st.phase === "MEET" ? btn(".ghost", R.hint ? "힌트 숨기기" : "💡 힌트 보여 주기", (b) => act("hint", {}, b)) : null) : null,
@@ -180,7 +180,7 @@
   }
 
   // ── 미션 ──
-  const minutes = (st) => Math.round((600 + st.plan.reduce((a, id) => { const m = E.mission(id); return a + 100 + st.settings.meet + m.extra + (m.info ? st.settings.skill : 0) + (id === "excuse" ? st.settings.vote : 0); }, 0)) / 60);
+  const minutes = (st) => Math.round((600 + st.plan.reduce((a, id) => { const m = E.mission(id); return a + 110 + st.settings.meet + m.extra + (m.info ? st.settings.skill : 0) + (id === "excuse" ? st.settings.vote : 0); }, 0)) / 60);
   function drawPlan(st) {
     const save = (plan, b) => act("plan", { plan }, b, "미션 순서를 저장했어요"), done = st.round, off = E.MISSIONS.filter((m) => !st.plan.includes(m.id));
     fill(ui.order, [st.plan, st.round, st.phase, st.settings], () => [h("h2", "미션 순서"), h("div.sub", st.plan.length + "라운드 · 약 " + minutes(st) + "분. 시간이 모자라면 미션을 빼세요. 라운드가 조원 수보다 적으면 부대장이 함께 나가요."),

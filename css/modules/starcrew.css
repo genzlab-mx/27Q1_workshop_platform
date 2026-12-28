@@ -194,7 +194,7 @@
 .m-starcrew .cs h3 { margin: 0 0 6px; font-size: 30px; color: var(--gold-text); }
 .m-starcrew .cs-pairs { display: flex; flex-wrap: wrap; justify-content: center; gap: 18px; max-width: 1700px; }
 .m-starcrew .cs-pairs > div { padding: 20px 40px; border-radius: 40px; border: 2px solid var(--gold); font-size: 42px; font-weight: 700; white-space: nowrap; }
-.m-starcrew .cs-steps { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 16px; }
+.m-starcrew .cs-steps { position: relative; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 16px; }
 .m-starcrew .cs-show { min-height: 96px; display: flex; align-items: center; justify-content: center; }
 .m-starcrew .cs-lines { display: flex; gap: 16px; }
 .m-starcrew .cs-lines > div { flex: 1 1 0; max-width: 570px; padding: 14px 22px; border-radius: 22px; background: rgba(255, 255, 255, 0.07); display: flex; flex-direction: column; gap: 4px; font-size: 24px; text-align: left; word-break: keep-all; overflow-wrap: anywhere; }
@@ -291,12 +291,7 @@
 .m-starcrew .c-notes { width: 100%; display: flex; flex-direction: column; gap: 6px; }
 .m-starcrew .c-notes > div { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 14px; background: rgba(212, 175, 55, 0.12); font-size: 15px; line-height: 1.4; text-align: left; word-break: keep-all; }
 .m-starcrew .c-notes b { color: var(--gold-text); white-space: nowrap; }
-.m-starcrew :is(.c-notes b, .cs-acts em).minus { color: #ff9c8f; }
-.m-starcrew .cs-acts { display: flex; max-width: 100%; justify-content: center; align-items: center; gap: 14px; font-size: 24px; white-space: nowrap; }
-.m-starcrew .cs-acts > span { overflow: hidden; text-overflow: ellipsis; }
-.m-starcrew .cs-acts > b { color: var(--gold-text); }
-.m-starcrew .cs-acts span { padding: 4px 18px; border-radius: 26px; background: rgba(212, 175, 55, 0.14); }
-.m-starcrew .cs-acts em { font-style: normal; font-weight: 800; margin-left: 10px; color: var(--gold-text); }
+.m-starcrew .c-notes b.minus { color: #ff9c8f; }
 .admin .m-starcrew .ca-skills { margin: 8px 0 14px; }
 .admin .m-starcrew .ca-skill { display: grid; grid-template-columns: 120px 150px 160px 76px minmax(0, 1fr); align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid rgba(31, 37, 64, 0.1); }
 .admin .m-starcrew .ca-skill .sel { width: 100%; min-width: 0; box-sizing: border-box; }
@@ -330,3 +325,31 @@
 .ci-row p { margin: 2px 0 0; font-size: 14.5px; line-height: 1.45; color: rgba(255, 255, 255, 0.86); word-break: keep-all; overflow-wrap: anywhere; }
 .ci-row small { display: block; font-size: 13px; color: var(--dim); }
 @media (max-width: 480px) { .starcrew-on .join .brand :is(.bar, .name) { display: none; } }
+
+/* 결과 발표의 특기 연출 */
+.m-starcrew .cs-head { display: grid; width: 100%; place-items: center; }
+.m-starcrew .cs-head > * { grid-area: 1 / 1; }
+.m-starcrew .cs-say { max-width: 100%; display: flex; align-items: center; gap: 22px; padding: 10px 40px 10px 18px; border-radius: 60px; border: 2px solid var(--gold); background: #1a1505; font-size: 28px; text-align: left; opacity: 0; transition: opacity 0.25s; white-space: nowrap; }
+.m-starcrew .cs-say .cf { width: 84px; height: 84px; }
+.m-starcrew .cs-say > div { display: flex; flex-direction: column; }
+.m-starcrew .cs-say span { color: rgba(255, 255, 255, 0.75); font-size: 24px; }
+.m-starcrew .cs-say b { color: var(--gold-text); font-size: 34px; }
+.m-starcrew .cs-say strong { font-size: 42px; letter-spacing: -0.03em; overflow: hidden; text-overflow: ellipsis; }
+.m-starcrew .acting .cs-say { opacity: 1; }
+.m-starcrew .cs-steps.acting .cs-show.s2 { opacity: 0; }
+.m-starcrew .cs-line { position: relative; transition: opacity 0.25s, border-color 0.25s; }
+.m-starcrew .acting .cs-line { opacity: 0.3; }
+.m-starcrew .cs-steps.acting .cs-line.hot { opacity: 1; border-color: var(--gold); background: rgba(212, 175, 55, 0.3); }
+.m-starcrew .acting .cs-line:is(.gain, .hurt) { opacity: 1; }
+.m-starcrew .cs-line.away .p { opacity: 0; transition: none; }
+.m-starcrew .cs-line.gain .p { animation: cs-pop 0.5s; }
+.m-starcrew .cs-line.hurt { animation: cs-shake 0.45s; }
+.m-starcrew .cs-fly { position: absolute; left: 0; top: 0; z-index: 3; font-size: 52px; font-weight: 800; color: #fff; text-shadow: 0 0 22px var(--gold), 0 2px 10px #000; white-space: nowrap; pointer-events: none; will-change: transform; }
+.m-starcrew .cs-fly.big { font-size: 74px; }
+.m-starcrew .cs-fly.ghost { color: var(--gold-text); }
+.m-starcrew .cs-fly .cf { width: 76px; height: 76px; }
+.m-starcrew .cs-tip { position: absolute; right: 136px; top: 50%; padding: 2px 16px; border-radius: 20px; background: var(--gold); color: #000; font-size: 30px; font-weight: 800; font-style: normal; animation: cs-tip 1.5s both; }
+.m-starcrew .cs-tip.minus { background: #FF8A75; }
+@keyframes cs-pop { 40% { transform: scale(1.45); } }
+@keyframes cs-shake { 20%, 60% { transform: translateX(-10px); } 40%, 80% { transform: translateX(10px); } }
+@keyframes cs-tip { 0% { opacity: 0; transform: translateY(20%); } 20%, 75% { opacity: 1; transform: translateY(-50%); } 100% { opacity: 0; transform: translateY(-110%); } }
