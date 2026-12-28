@@ -47,10 +47,10 @@ test("협상: 짝과 마지막 세 조", () => {
   assert.deepEqual(score("nego", ["steal", "steal", "steal", "share", "share"]), [0, 0, 50, 0, 0]);
 });
 // fx: 조마다의 특기 {조: [효과, 점수]}, dec: 조마다의 문제 점수(동굴 층 또는 용암 다리로 만듦)
-const fight = (fx, list, { aims = {}, last = {}, alts = {}, id = "cave" } = {}) => {
+const fight = (fx, list, { aims = {}, last = {}, alts = {}, id = "cave", turn = 0 } = {}) => {
   const skills = E.SKILLS.map((s) => ({ ...s })), caps = {};
   nos(list.length).forEach((no) => { const [f, v] = fx[no] || ["custom", null]; skills[no] = { fx: f, name: "시험", v: v || null, text: "" }; caps[no] = { pid: "p" + no, sign: no }; });
-  return E.settle({ id, nos: nos(list.length), caps, subs: V(list), alts, last, aims, skills, x: {} });
+  return E.settle({ id, nos: nos(list.length), caps, subs: V(list), alts, last, aims, skills, turn, x: {} });
 };
 const S = (r) => r.map((x) => x.skill);
 test("지목하는 특기", () => {
@@ -68,13 +68,22 @@ test("지목하는 특기", () => {
   assert.deepEqual(S(fight({ 2: ["bet", 20] }, D, { aims: { 2: 1 } })), [0, 20, 0, 0]); assert.deepEqual(at("bet", 20, 2), [0, 0, 0, 0]);
   assert.deepEqual(S(fight({ 1: ["duel", 10] }, D)), [0, 0, 0, 0]); assert.deepEqual(at("duel", 10, 1), [0, 0, 0, 0]); // 지목 없음, 자기 조
 });
-test("철벽은 해로운 지목만 막고, 여러 조가 노려도 문제 점수보다 많이 잃지 않는다", () => {
+test("철벽은 해로운 지목만 막고, 여러 조가 노려도 가진 점수보다 많이 잃지 않는다", () => {
   assert.deepEqual(S(fight({ 1: ["steal", 10], 2: ["shield", 10] }, [3, 1, 5], { aims: { 1: 2 } })), [0, 0, 0]);
   assert.deepEqual(S(fight({ 1: ["ally", 10], 2: ["shield", 10] }, [3, 1, 5], { aims: { 1: 2 } })), [10, 10, 0]);
   assert.deepEqual(S(fight({ 3: ["shield", 10] }, [3, 1, 5])), [0, 0, 10]);
   const r = fight({ 1: ["steal", 20], 2: ["steal", 20], 3: ["steal", 20] }, [1, 1, 1, 3, 5], { aims: { 1: 4, 2: 4, 3: 4 } });
   assert.equal(fight({ 1: ["swap"], 2: ["steal", 30] }, [4, 1, 5], { aims: { 1: 3, 2: 1 } })[0].total, 0); // 맞바꾸고 빼앗겨도 0점까지
   assert.equal(r[3].skill, -30); assert.equal(r[3].total, 0);
+});
+test("앞의 특기로 바뀐 점수가 다음 특기로 이어진다", () => {
+  const D = [4, 3, 1, 5]; // 40, 30, 10, 0
+  assert.deepEqual(S(fight({ 3: ["steal", 10], 4: ["swap"] }, D, { aims: { 3: 1, 4: 1 } })), [-40, 0, 10, 30]); // 40 → 30 으로 준 점수를 맞바꾼다
+  assert.deepEqual(S(fight({ 1: ["swap"], 4: ["swap"] }, D, { aims: { 1: 4, 4: 1 } })), [0, 0, 0, 0]); // 서로 맞바꾸면 제자리
+  assert.deepEqual(S(fight({ 1: ["swap"], 2: ["swap"] }, D, { aims: { 1: 3, 2: 3 } })), [-30, 10, 20, 0]); // 1↔3 다음 2↔3
+  assert.deepEqual(S(fight({ 1: ["swap"], 2: ["swap"] }, D, { aims: { 1: 3, 2: 3 }, turn: 1 })), [-10, -20, 30, 0]); // 다음 라운드에는 2조부터
+  assert.deepEqual(S(fight({ 1: ["steal", 30], 2: ["steal", 30] }, D, { aims: { 1: 3, 2: 3 } })), [10, 0, -10, 0]); // 먼저 가져간 조만
+  assert.deepEqual(S(fight({ 2: ["plus", 20], 1: ["duel", 10] }, D, { aims: { 1: 2 } })), [-10, 30, 0, 0]); // 오른 점수로 결투
 });
 test("저절로 적용되는 특기", () => {
   const one = (f, v, list, o) => fight({ 1: [f, v] }, list, o)[0];
@@ -175,7 +184,7 @@ test("발표 연출: 차례대로 더하면 서버가 계산한 점수와 같다
     const res = fight(fx, nos(Math.min(n, 11)).map(() => 1 + pick(5)), { aims, last }), plan = E.revealPlan(res), sum = {};
     plan.acts.forEach((a) => { assert.ok(a.t && a.sk && a.sign != null); a.ch.forEach(([no, d]) => { sum[no] = (sum[no] || 0) + d; }); });
     res.forEach((x) => assert.equal(sum[x.no] || 0, x.skill));
-    assert.ok(plan.end <= 4600 + 22 * 1600);
+    assert.ok(plan.end <= 4600 + 22 * 2200);
   }
   const s = E.revealPlan(fight({ 2: ["swap"] }, [3, 1, 5], { aims: { 2: 1 } }));
   assert.deepEqual(s.acts.map((a) => [a.no, a.to, a.ch]), [[2, 1, [[2, 20], [1, -20]]]]); assert.equal(E.revealPlan([{ no: 1 }]).end, 4600);

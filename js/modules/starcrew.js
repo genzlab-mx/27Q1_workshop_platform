@@ -476,7 +476,7 @@
     v.sound.play("cast");
     // 화면 크기에 맞춰 줄어든 비율을 되돌려 위치를 잽니다
     const spot = (el) => { const w = wrap.getBoundingClientRect(), k = w.width / wrap.offsetWidth, r = el.getBoundingClientRect(); return { x: (r.left + r.width / 2 - w.left) / k, y: (r.top + r.height / 2 - w.top) / k }; };
-    const own = (w) => signed(w.r.dec); // 특기는 문제 점수로 계산하므로 날아가는 숫자도 문제 점수입니다
+    const own = (w) => signed(w.r.dec + w.skill); // 앞의 특기까지 반영된 지금 점수
     const mid = (p, q) => ({ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 });
     // path: [[위치, 언제(0~1), 크기, 투명도]]
     const fly = (what, path, ms, cls) => {
@@ -499,7 +499,7 @@
         const m = mid(p, q), one = fly(own(A), [[p, 0], [m, 0.42, 1.3], [m, 0.58, 1.3], [p, 1]], D), two = fly(own(T), [[q, 0], [m, 0.42, 1.3], [m, 0.58, 1.3], [q, 1]], D);
         away(A, T);
         burst(icon, { x: m.x, y: m.y - 74 }, D);
-        later(D * 0.5, () => { const half = Math.trunc((T.r.dec - A.r.dec) / 2); one.textContent = signed(A.r.dec + half); two.textContent = signed(T.r.dec - half); });
+        later(D * 0.5, () => { [[one, A], [two, T]].forEach(([el, w]) => { el.textContent = signed(w.r.dec + w.skill + (a.ch.find(([no]) => no === w.r.no) || [0, 0])[1]); }); });
       } else if (a.fx === "copy") fly(own(T), arc(q, p, 1), D, ".ghost");
       else if (a.fx === "duel") {
         const f = spot(A.el.firstChild), g = spot(T.el.firstChild), m = mid(f, g), side = f.x === g.x ? 0 : 50, up = side ? 0 : 50, c = (s) => ({ x: m.x + s * side * Math.sign(f.x - g.x), y: m.y + s * up * Math.sign(f.y - g.y) });

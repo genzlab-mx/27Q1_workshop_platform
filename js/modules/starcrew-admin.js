@@ -180,7 +180,7 @@
   }
 
   // ── 미션 ──
-  const minutes = (st) => Math.round((600 + st.plan.reduce((a, id) => { const m = E.mission(id); return a + 110 + st.settings.meet + m.extra + (m.info ? st.settings.skill : 0) + (id === "excuse" ? st.settings.vote : 0); }, 0)) / 60);
+  const minutes = (st) => Math.round((600 + st.plan.reduce((a, id) => { const m = E.mission(id); return a + 118 + st.settings.meet + m.extra + (m.info ? st.settings.skill : 0) + (id === "excuse" ? st.settings.vote : 0); }, 0)) / 60);
   function drawPlan(st) {
     const save = (plan, b) => act("plan", { plan }, b, "미션 순서를 저장했어요"), done = st.round, off = E.MISSIONS.filter((m) => !st.plan.includes(m.id));
     fill(ui.order, [st.plan, st.round, st.phase, st.settings], () => [h("h2", "미션 순서"), h("div.sub", st.plan.length + "라운드 · 약 " + minutes(st) + "분. 시간이 모자라면 미션을 빼세요. 라운드가 조원 수보다 적으면 부대장이 함께 나가요."),

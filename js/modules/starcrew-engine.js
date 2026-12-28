@@ -20,19 +20,19 @@
   // 특기 목록. aim: 회의하면서 다른 조 하나를 지목 / info: 다른 조와 겨루는 미션(info)의 특기 시간에만 / 나머지는 저절로
   //   foe: 상대에게 손해가 될 수 있어 철벽에 막힙니다   v: 점수를 정할 수 있는 특기의 처음 값
   const FX = {
-    duel: { name: "결투", aim: true, foe: true, v: 10, text: (v) => "지목한 조와 문제 점수 대결! 이기면 " + v + "점을 빼앗고, 지면 " + v + "점을 내줘요" },
-    steal: { name: "가로채기", aim: true, foe: true, v: 10, text: (v) => "지목한 조의 문제 점수에서 " + v + "점까지 빼앗아요" },
-    swap: { name: "맞바꾸기", aim: true, foe: true, text: () => "지목한 조와 문제 점수를 통째로 맞바꿔요. 손해가 될 수도!" },
-    share: { name: "반씩 나누기", aim: true, foe: true, text: () => "지목한 조와 문제 점수를 합쳐 똑같이 나눠요" },
+    duel: { name: "결투", aim: true, foe: true, v: 10, text: (v) => "지목한 조와 점수 대결! 이기면 " + v + "점을 빼앗고, 지면 " + v + "점을 내줘요" },
+    steal: { name: "가로채기", aim: true, foe: true, v: 10, text: (v) => "지목한 조의 이번 라운드 점수에서 " + v + "점까지 빼앗아요" },
+    swap: { name: "맞바꾸기", aim: true, foe: true, text: () => "지목한 조와 이번 라운드 점수를 통째로 맞바꿔요. 손해가 될 수도!" },
+    share: { name: "반씩 나누기", aim: true, foe: true, text: () => "지목한 조와 이번 라운드 점수를 합쳐 똑같이 나눠요" },
     ally: { name: "동맹", aim: true, v: 10, text: (v) => "지목한 조와 우리 조가 모두 문제 점수를 얻으면 두 조 다 +" + v },
-    copy: { name: "따라 받기", aim: true, text: () => "지목한 조의 문제 점수가 더 높으면 우리도 그만큼 받아요" },
+    copy: { name: "따라 받기", aim: true, text: () => "지목한 조의 이번 라운드 점수가 더 높으면 우리도 그만큼 받아요" },
     bet: { name: "1등 예언", aim: true, v: 20, text: (v) => "지목한 조가 이번 라운드 문제 점수 1등이면 +" + v },
     spy: { name: "훔쳐보기", info: true, text: () => "다른 조 한 곳의 선택을 훔쳐봐요" },
     scale: { name: "견주어 보기", info: true, text: () => "선택지 2개 중 더 몰린 쪽을 봐요" },
     danger: { name: "위험 감지", info: true, text: () => "지금 가장 위험한 선택을 봐요" },
     alt: { name: "답 두 개", info: true, text: () => "답을 2개 내고 높은 점수를 받아요" },
     shield: { name: "철벽", v: 10, text: (v) => "우리 조 점수를 노리는 특기를 모두 막고, 문제를 틀려 0점이어도 " + v + "점을 받아요" },
-    floor: { name: "최소 보장", v: 20, text: (v) => "우리 조 문제 점수가 " + v + "점보다 낮으면 " + v + "점까지 채워 줘요" },
+    floor: { name: "최소 보장", v: 20, text: (v) => "우리 조 이번 라운드 점수가 " + v + "점보다 낮으면 " + v + "점까지 채워 줘요" },
     baton: { name: "다음 대장 응원", v: 15, text: (v) => "다음 라운드에 우리 조가 문제 점수를 얻으면 +" + v },
     top: { name: "1등 보너스", v: 15, text: (v) => "우리 조가 이번 라운드 문제 점수 1등이면 +" + v },
     comfort: { name: "다시 일어나기", v: 20, text: (v) => "지난 라운드 문제 점수가 0점이었으면 +" + v },
@@ -214,12 +214,13 @@
     return a.v === "steal" ? (greedy ? 0 : 50) : greedy ? 0 : 30;
   }
 
-  // 발표 화면에서 특기를 보여 주는 차례. 점수가 통째로 움직이는 것부터라야 화면의 숫자가 그대로 오갑니다.
-  const ORDER = ["swap", "share", "copy", "duel", "steal", "ally", "bet", "neighbor", "top", "plus", "comfort", "floor", "shield", "gamble", "baton"];
+  // 특기를 적용하는 차례. 우리 조 점수를 올리는 것 → 뺏고 겨루는 것 → 점수가 통째로 움직이는 것
+  const ORDER = ["baton", "comfort", "neighbor", "plus", "gamble", "shield", "floor", "top", "bet", "ally", "steal", "duel", "copy", "share", "swap"];
   // caps {조: {pid, sign}}, last {조: 지난 라운드 결과}, aims {조: 지목한 조}, name(조) → 조 이름
-  // 특기는 모두 같은 순간의 문제 점수로 한꺼번에 계산하므로 순서에 따라 달라지지 않습니다.
-  function settle({ id, nos, caps, subs, alts, last, x, skills, aims, name }) {
-    const M = mission(id), ctx = Object.assign({ nos }, x), raw = {}, used = {}, K = {}, notes = {}, room = {}, acts = {}, call = name || ((no) => no + "조");
+  // 특기는 ORDER 차례로 하나씩 적용하고, 바뀐 점수(now)가 다음 특기로 이어집니다. 발표 화면도 같은 차례로 보여 줍니다.
+  // 같은 종류끼리는 turn(라운드)마다 한 조씩 밀린 순서라 늘 같은 조가 먼저 하지 않습니다.
+  function settle({ id, nos, caps, subs, alts, last, x, skills, aims, name, turn }) {
+    const M = mission(id), ctx = Object.assign({ nos }, x), raw = {}, used = {}, K = {}, notes = {}, now = {}, acts = {}, call = name || ((no) => no + "조");
     nos.forEach((no) => {
       const k = (K[no] = caps[no] ? skillOf(skills, caps[no].sign) : { fx: null });
       raw[no] = decide(id, no, subs[no], subs, ctx);
@@ -227,53 +228,54 @@
       if (alt) { const v = decide(id, no, alt, subs, ctx); if (v > raw[no]) { raw[no] = v; used[no] = true; } }
       notes[no] = [];
       acts[no] = [];
-      room[no] = raw[no]; // 지목당해 잃는 점수는 그 라운드의 문제 점수까지만
+      now[no] = raw[no];
     });
     const best = Math.max(0, ...nos.map((no) => raw[no]));
-    let act = null; // 지금 계산하는 특기. ch: [[조, 점수 변화]]
-    const begin = (no, fx, sign, sk, to) => { act = { fx, sign, sk, to: to == null ? null : to, t: "", ch: [] }; acts[no].push(act); act.no = no; };
-    const add = (no, p, t) => { notes[no].push({ p: p || 0, t }); if (p) act.ch.push([no, p]); if (no === act.no && !act.t) act.t = t; };
-    const lose = (no, p, t) => { const cut = Math.min(p, room[no]); room[no] -= cut; if (cut) add(no, -cut, t); };
-    nos.slice().sort((a, b) => ORDER.indexOf(K[a].fx) - ORDER.indexOf(K[b].fx) || a - b).forEach((no) => {
+    let act = null, count = 0; // 지금 계산하는 특기. ch: [[조, 점수 변화]]
+    const begin = (no, fx, sign, sk, to) => { act = { fx, sign, sk, to: to == null ? null : to, t: "", ch: [], i: count++ }; acts[no].push(act); act.no = no; };
+    const add = (no, p, t) => { notes[no].push({ p: p || 0, t }); now[no] += p || 0; if (p) act.ch.push([no, p]); if (no === act.no && !act.t) act.t = t; };
+    const lose = (no, p, t) => { const cut = Math.min(p, Math.max(0, now[no])); if (cut) add(no, -cut, t); }; // 가진 만큼만 잃습니다
+    const place = (no) => (nos.indexOf(no) - (turn || 0) % nos.length + nos.length) % nos.length;
+    const line = nos.slice().sort((a, b) => place(a) - place(b));
+    line.forEach((no) => { const prev = (last || {})[no]; if (prev && prev.fx === "baton" && raw[no] > 0) { begin(no, "baton", prev.sign, prev.sk, null); add(no, prev.v || 0, "지난 대장의 응원"); } });
+    line.slice().sort((a, b) => ORDER.indexOf(K[a].fx) - ORDER.indexOf(K[b].fx)).forEach((no) => {
       const { fx, v } = K[no], prev = (last || {})[no], dec = raw[no], near = neighbor(nos, no), to = (aims || {})[no];
       if (!fx) return;
       begin(no, fx, caps[no].sign, K[no].name, FX[fx].aim ? to : fx === "neighbor" ? near : null);
       if (fx === "shield" && dec === 0) add(no, v, "0점이어도 버텨 냈어요");
-      if (fx === "floor" && dec < v) add(no, v - dec, v + "점까지 채움");
+      if (fx === "floor" && now[no] < v) add(no, v - now[no], v + "점까지 채움");
       if (fx === "top" && best && dec === best) add(no, v, "이번 라운드 1등!");
       if (fx === "comfort" && prev && prev.dec === 0) add(no, v, "지난 라운드의 아쉬움을 딛고");
       if (fx === "neighbor" && near != null && raw[near] > 0) add(no, v, call(near) + "도 점수를 얻었어요");
       if (fx === "plus" && dec > 0) add(no, v, "문제 점수 획득");
       if (fx === "gamble") add(no, dec > 0 ? v : -Math.round(v / 2), dec > 0 ? "한 방 성공" : "한 방 실패");
       if (!FX[fx].aim || to === no || !nos.includes(to)) return;
-      const me = call(no), you = call(to), meW = josa(me, "과", "와"), youW = josa(you, "과", "와"), gap = raw[to] - dec;
+      const me = call(no), you = call(to), meW = josa(me, "과", "와"), youW = josa(you, "과", "와"), gap = now[to] - now[no];
       if (FX[fx].foe && K[to].fx === "shield") { add(no, 0, you + "의 철벽에 막혔어요"); add(to, 0, me + "의 특기를 막아 냈어요"); act.stop = true; return; }
       if (fx === "duel") {
         if (gap < 0) { add(no, v, youW + "의 결투 승리"); lose(to, v, me + "에게 결투 패배"); }
-        else if (gap > 0) { add(no, -v, youW + "의 결투 패배"); add(to, v, me + "의 결투를 물리침"); }
+        else if (gap > 0) { lose(no, v, youW + "의 결투 패배"); act.t = youW + "의 결투 패배"; add(to, v, me + "의 결투를 물리침"); }
         else add(no, 0, youW + "의 결투 무승부");
-      } else if (fx === "steal") { const p = Math.min(v, raw[to]); add(no, p, p ? you + "의 점수를 가로챔" : you + "에는 가져올 점수가 없었어요"); lose(to, p, me + "에게 빼앗김"); }
+      } else if (fx === "steal") { const p = Math.min(v, Math.max(0, now[to])); add(no, p, p ? you + "의 점수를 가로챔" : you + "에는 가져올 점수가 없었어요"); lose(to, p, me + "에게 빼앗김"); }
       else if (fx === "swap" || fx === "share") {
         const p = fx === "swap" ? gap : Math.trunc(gap / 2), how = fx === "swap" ? "점수를 맞바꿈" : "점수를 똑같이 나눔";
-        act.t = youW + " " + how;
-        if (p < 0) lose(no, -p, youW + " " + how); else add(no, p, youW + " " + how);
-        if (p > 0) lose(to, p, meW + " " + how); else add(to, -p, meW + " " + how);
+        add(no, p, youW + " " + how);
+        add(to, -p, meW + " " + how);
       } else if (fx === "ally") { if (dec > 0 && raw[to] > 0) { add(no, v, youW + " 동맹 성공"); add(to, v, meW + " 동맹 성공"); } else add(no, 0, youW + "의 동맹 실패"); }
       else if (fx === "copy") add(no, Math.max(0, gap), gap > 0 ? you + "의 점수를 따라 받음" : you + "보다 이미 높거나 같았어요");
       else if (fx === "bet") { const hit = best && raw[to] === best; add(no, hit ? v : 0, hit ? you + "의 1등을 맞힘" : josa(you, "은", "는") + " 1등이 아니었어요"); }
     });
     return nos.map((no) => {
-      const cap = caps[no], sign = cap ? cap.sign : null, prev = (last || {})[no], dec = raw[no], k = K[no];
-      if (prev && prev.fx === "baton" && dec > 0) begin(no, "baton", prev.sign, prev.sk, null), add(no, prev.v || 0, "지난 대장의 응원");
-      const skill = notes[no].reduce((t, n) => t + n.p, 0);
+      const cap = caps[no], sign = cap ? cap.sign : null, dec = raw[no], k = K[no];
+      const skill = now[no] - dec;
       return { no, pid: cap ? cap.pid : null, sign, fx: k.fx, v: k.v || null, sk: k.name || null, dec, skill, total: dec + skill, alt: !!used[no], notes: notes[no],
         acts: acts[no].filter((a) => a.stop || a.ch.length).map(({ no: _, ...a }) => a) };
     });
   }
   // 결과 발표의 시간표(ms). 답 900 → 문제 점수 2800 → 특기 하나에 each 씩 → end 에 순위
   function revealPlan(results) {
-    const acts = results.flatMap((r) => (r.acts || []).map((a) => ({ ...a, no: r.no }))).sort((a, b) => ORDER.indexOf(a.fx) - ORDER.indexOf(b.fx) || a.no - b.no);
-    const each = acts.length ? Math.max(1600, Math.min(3000, Math.round(20000 / acts.length))) : 0, begin = 4600;
+    const acts = results.flatMap((r) => (r.acts || []).map((a) => ({ ...a, no: r.no }))).sort((a, b) => a.i - b.i);
+    const each = acts.length ? Math.max(2200, Math.min(3900, Math.round(27000 / acts.length))) : 0, begin = 4600;
     return { acts, each, begin, end: begin + acts.length * each };
   }
 
@@ -499,7 +501,7 @@
       ((R.ballots || {})[v.pid] || []).forEach((no) => { views[no] = (views[no] || 0) + 1; });
     });
     const answer = id === "case" ? caseAnswer(st.content.case.pick) : null;
-    R.results = settle({ id, nos: R.nos, caps, subs, alts, last, skills: R.skills, aims, name: (no) => teamName(G, no), x: { truth: R.truth, n: R.n, ranks, votes, views, answer } })
+    R.results = settle({ id, nos: R.nos, caps, subs, alts, last, skills: R.skills, aims, turn: st.round - 1, name: (no) => teamName(G, no), x: { truth: R.truth, n: R.n, ranks, votes, views, answer } })
       .map((x) => ({ ...x, co: (capOf(G, st.round, x.no, 2) || {}).pid || null, text: id === "excuse" ? (subs[x.no] ? (votes[x.no] || 0) + "표" : "미제출") : id === "values" ? (subs[x.no] && ranks[x.no] ? x.dec / 10 + "개 일치" : ranks[x.no] ? "미제출" : "순위 없음") : answerText(id, subs[x.no], st.content) }));
     const count = (v) => Object.values(subs).filter((s) => (Array.isArray(s.v) ? s.v.includes(v) : s.v === v)).length;
     R.show = id === "hundred" ? { truth: R.truth, n: R.n } : id === "lava" ? { counts: LAVA.map((_, i) => count(i + 1)), limit: lavaLimit(R.nos.length) }
