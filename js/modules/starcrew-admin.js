@@ -19,7 +19,7 @@
     if (asking) return;
     asking = true;
     const bots = Z && Z.run === "rehearsal" && ["LOBBY", "RULES", "BRIEF", "MEET", "VOTE"].includes(Z.state.phase);
-    try { take(await ctx.request(bots ? "starcrew_bots" : "starcrew_view", {})); failed = false; paint(); }
+    try { take(await (bots ? ctx.request("starcrew_bots", {}).catch(() => ctx.request("starcrew_view", {})) : ctx.request("starcrew_view", {}))); /* 그사이 리허설이 끝났으면 읽기만 */ failed = false; paint(); }
     catch (e) { failed = e.message; paint(); }
     asking = false;
   }
@@ -53,7 +53,7 @@
     ui.plan.append(h("div.cols", h("div.left", ui.order), ui.edit));
     ui.who = h("section.glass"); ui.whoList = h("div.ca-people"); ui.whoList._form = true;
     ui.paste = h("textarea", { rows: 4, spellcheck: false, "aria-label": "별자리 붙여 넣기", placeholder: "gildong.hong, 사자자리\nyounghee.kim, 8/30" });
-    ui.who.append(h("div.between", h("div", h("h2", "참가자"), h("div.sub", "별자리가 없는 사람은 휴대폰에서 직접 고르게 됩니다.")),
+    ui.who.append(h("div.between", h("div", h("h2", "참가자"), h("div.sub", "참가자는 자기 별자리를 바꿀 수 없어요. 틀린 별자리는 여기서 고쳐 주세요.")),
       h("input.sel.ca-find", { type: "search", placeholder: "이름이나 조 찾기", "aria-label": "이름이나 조 찾기", oninput: (e) => { filter = e.target.value.trim(); paint(); } })),
       h("details", h("summary", "별자리 한꺼번에 넣기"), h("div.stack", h("div.sub", "한 줄에 한 명씩 Knox ID와 별자리를 적거나 엑셀에서 두 칸을 복사해 붙여 넣으세요. '사자자리', '사자', '8/1' 모두 됩니다."), ui.paste, btn("", "별자리 넣기", pasteSigns))), ui.whoList);
     ui.people.append(ui.who);
@@ -208,8 +208,8 @@
   // ── 참가자 ──
   function drawPeople() {
     const list = Z.people.filter((p) => p.plays && (!filter || p.name.includes(filter) || p.pid.includes(filter.toLowerCase()) || ((Z.teams.find((t) => t.no === p.team_no) || {}).name || "").includes(filter)));
-    const out = Z.people.filter((p) => !p.plays).length;
-    fill(ui.whoList, [list, out], () => [...Z.teams.map((t) => {
+    const out = Z.people.filter((p) => !p.plays).length, none = Z.people.filter((p) => p.plays && p.sign == null);
+    fill(ui.whoList, [list, out, none.length], () => [none.length ? h("div.sub.warn.ca-none", "별자리가 없는 사람 " + none.length + "명: " + none.slice(0, 12).map((p) => p.name).join(", ") + (none.length > 12 ? " …" : "") + ". 여기서 넣어 주세요. 비워 두면 본인이 휴대폰에서 한 번만 고를 수 있어요.") : null, ...Z.teams.map((t) => {
       const mine = list.filter((p) => p.team_no === t.no);
       return mine.length ? h("div.ca-group", h("b", t.name), ...mine.map((p) => h("div.ca-person", h("span", h("i.ca-dot" + (p.online ? ".on" : ""), { title: p.online ? "접속 중" : "접속 안 됨" }), p.name, h("small", p.pid)), h("span.sub", (p.online ? "접속" : p.joined ? "끊김" : "미입장") + " · 대장 " + p.outs + "번"),
         h("div.row-btns", sel(p.name + "의 별자리", [["", "별자리 없음", true], ...E.SIGNS.map((s, i) => [i, s.icon + "\uFE0E " + s.name])], p.sign == null ? "" : p.sign, (v, s) => { s.blur(); act("sign", { pid: p.pid, sign: Number(v) }, null, p.name + "님의 별자리를 저장했어요"); }), btn(".ghost.small", "기기 해제", async (b) => { if (await ctx.ask(p.name + "님이 다른 휴대폰으로 다시 들어올 수 있게 할까요?", "해제")) act("unlink", { pid: p.pid }, b, "이제 다른 휴대폰으로 들어올 수 있어요"); }, { disabled: !p.joined })))))
@@ -217,19 +217,20 @@
     }), out ? h("div.sub", "조가 없거나 운영진 조라서 게임에서 빠진 사람 " + out + "명") : null, !list.length ? h("div.empty", "해당하는 참가자가 없어요") : null]);
   }
   // [{knox_id, text}] 를 별자리로 바꾸어 저장합니다. 명단 올리기의 네 번째 칸도 이리로 옵니다.
-  async function saveSigns(list, c, button) {
+  // 확인이 필요한 사람이 있으면 그 내용을 돌려줍니다. blank: 별자리 칸이 비어 있던 사람 수
+  async function saveSigns(list, c, button, blank) {
     const rows = [], bad = [];
-    list.forEach((x) => { const sign = E.parseSign(x.text); if (sign == null) bad.push(x.knox_id + " '" + x.text + "'"); else rows.push({ pid: x.knox_id, sign }); });
+    list.forEach((x) => { const sign = (x.cells || [x.text]).map(E.parseSign).find((v) => v != null); if (sign == null) bad.push(x.knox_id + " '" + x.text + "'"); else rows.push({ pid: x.knox_id, sign }); });
     let saved = 0;
-    if (rows.length) { const out = take(await c.api("starcrew_signs", { rows }, button)); if (!out) return false; saved = out.saved; if (Z && ui.head) paint(); }
+    if (rows.length) { const out = take(await c.api("starcrew_signs", { rows }, button)); if (!out) return "별자리를 저장하지 못했어요. 명단을 다시 올려 주세요"; saved = out.saved; if (Z && ui.head) paint(); }
     const lost = rows.length - saved;
     c.toast("별자리 " + saved + "명 저장" + (lost ? " · 명단에 없는 사람 " + lost + "명" : "") + (bad.length ? " · 읽지 못함 " + bad.length + "명: " + bad.slice(0, 3).join(", ") : ""));
-    return true;
+    return [bad.length && "별자리를 읽지 못한 사람 " + bad.length + "명: " + bad.slice(0, 8).join(", ") + (bad.length > 8 ? " …" : ""), blank && "별자리 칸이 비어 있는 사람 " + blank + "명"].filter(Boolean).join("\n");
   }
   async function pasteSigns(b) {
     const list = ui.paste.value.split(/\r?\n/).filter((x) => x.trim()).map((x) => { const c = x.split(x.includes("\t") ? "\t" : ","); return { knox_id: c[0].trim().toLowerCase(), text: (c[c.length - 1] || "").trim() }; });
     if (!list.length) return ctx.toast("'Knox ID, 별자리' 형식으로 붙여 넣어 주세요");
-    if (await saveSigns(list, ctx, b)) ui.paste.value = "";
+    if (!(await saveSigns(list, ctx, b))) ui.paste.value = "";
   }
 
   // ── 설정 · 마무리 ──

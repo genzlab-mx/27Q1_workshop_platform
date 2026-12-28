@@ -9,15 +9,15 @@ window.WS_DEFAULTS = {
   theme: {
     main: "#000000",                     // 기본 색: 글자, 진한 버튼 (별자리 원정대의 검정)
     point: "#D4AF37",                    // 포인트 색: 주요 버튼, 강조 (별자리 원정대의 골드)
-    mode: "image",                       // image | color | gradient
-    image: "assets/background.jpg",
+    mode: "color",                       // image | color | gradient
+    image: "assets/background.jpg",      // 관리 화면에서 "이미지"를 고르면 나오는 배경
     imagePortrait: null,                 // 휴대폰에서만 쓸 이미지
     portraitFit: "rotate",               // cover(자르기) | rotate(90도 돌리기)
-    color: "#B9C6E4",
-    color2: "#F4775C",
+    color: "#000000",                    // 별자리 원정대의 검정
+    color2: "#1D1705",
     text: "auto",                        // auto | dark | light
-    tone: "dark",                        // 실제 글자색
-    tonePortrait: "dark",
+    tone: "light",                       // 실제 글자색
+    tonePortrait: "light",
     overlay: 0,                          // 0~60 (%)
   },
 };

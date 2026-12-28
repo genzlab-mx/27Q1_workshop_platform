@@ -133,8 +133,12 @@
     if (!t) return null;
     const i = SIGNS.findIndex((s) => t === s.icon || t.replace(/^[♈-♓]/, "").replace(/자리$/, "") === s.name.replace(/자리$/, "") || t.toLowerCase() === s.id);
     if (i >= 0) return i;
-    if (t === "양띠자리" || t === "천칭" || t === "저울") return 6;
-    const d = t.match(/^(?:\d{4}[-./년])?(\d{1,2})[-./월](\d{1,2})일?\.?$/);
+    // "사자자리(Leo)", "궁수자리"처럼 적은 것. 한 별자리만 가리킬 때만 받습니다.
+    const low = t.toLowerCase().replace(/궁수/g, "사수").replace(/산양/g, "염소").replace(/저울/g, "천칭").replace(/쌍동이/g, "쌍둥이");
+    const hit = SIGNS.map((s, k) => (low.includes(s.name.length > 3 ? s.name.replace(/자리$/, "") : s.name) || low.includes(s.id) ? k : -1)).filter((k) => k >= 0);
+    if (hit.length === 1) return hit[0];
+    // 생일: 8/1, 1995-08-01, 95.8.1, 19950801, 950801, 0801
+    const d = t.match(/^(?:(?:\d{4}|\d{2})[-./년])?(\d{1,2})[-./월](\d{1,2})일?\.?$/) || t.match(/^(?:\d{4}|\d{2})?(\d{2})(\d{2})$/);
     if (!d) return null;
     const m = Number(d[1]), day = Number(d[2]);
     return m >= 1 && m <= 12 && day >= 1 && day <= [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1] ? signOf(m, day) : null;

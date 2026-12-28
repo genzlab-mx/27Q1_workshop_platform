@@ -134,7 +134,10 @@
       return setTimeout(start, 5000);
     }
     session = first;
-    if (WS.demo) me = await rpc("wc_me", { p_knox_id: "demo.user1" });
+    if (WS.demo) {
+      const out = await rpc("wc_me", { p_knox_id: window.WSDemo.owner() });
+      me = out.found ? out : null;
+    }
     else await refreshMe();
     // 저장된 ID가 있는데 연결이 잠깐 실패했으면 입력칸에 채워 둡니다.
     if (!me && store.get("knox-id")) $("login-knox").value = store.get("knox-id");

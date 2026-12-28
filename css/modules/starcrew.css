@@ -264,6 +264,7 @@
 .admin .m-starcrew label.sub { display: flex; flex-direction: column; gap: 4px; }
 .admin .m-starcrew .ca-find { width: 220px; }
 .admin .m-starcrew .ca-people { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 16px; align-items: start; }
+.admin .m-starcrew .ca-none { grid-column: 1 / -1; }
 .admin .m-starcrew .ca-group { padding: 14px 16px; border-radius: 18px; background: rgba(255, 255, 255, 0.66); }
 .admin .m-starcrew .ca-person { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid rgb(var(--main-rgb) / 0.08); font-size: 15px; font-weight: 600; }
 .admin .m-starcrew .ca-person .sub { font-size: 12px; white-space: nowrap; }

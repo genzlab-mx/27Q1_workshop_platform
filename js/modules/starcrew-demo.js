@@ -18,6 +18,16 @@
   const live = (old) => ({ run: "live", now: Date.now(), state: E.newState(old), caps: [], answers: [], votes: [], teams: S.teams,
     people: S.participants.map((p) => ({ pid: p.knox_id, uid: "u" + p.knox_id, name: p.name, team_no: p.team_no, sign: null, survey: null, joined: false, seen: null, token: null })) });
   const G = () => D.runs[D.active];
+  // 실제 게임의 사람과 조는 언제나 플랫폼 명단을 따릅니다. 별자리와 설문은 Knox ID로 이어 둡니다.
+  function sync() {
+    const g = D.runs.live;
+    if (!g) return;
+    const old = new Map(g.people.map((p) => [p.pid, p]));
+    g.teams = S.teams;
+    g.people = live(null).people.map((p) => (old.has(p.pid) ? Object.assign(old.get(p.pid), { name: p.name, team_no: p.team_no }) : p));
+    g.caps = g.caps.filter((c) => g.people.some((p) => p.pid === c.pid));
+  }
+  const useLive = () => { D.runs.live = D.runs.live || live(G().state); D.active = "live"; sync(); };
 
   function load() {
     if (scene) return;
@@ -80,8 +90,14 @@
   }
 
   // ── 휴대폰: supabase/modules/starcrew.sql 의 wc_starcrew_me 와 같은 모양 ──
+  let caller = null; // 지금 부른 휴대폰의 Knox ID
   function me() {
     const g = G();
+    if (g.run === "live") { // 실제 서버처럼 Knox ID로 찾습니다
+      const mine = g.people.find((x) => x.pid === caller);
+      if (mine) { mine.joined = true; mine.seen = 0; }
+      return mine;
+    }
     let p = g.people.find((x) => x.token === token);
     if (!p) { p = g.people.filter((x) => !x.token && x.team_no != null).sort((a, b) => a.team_no - b.team_no || a.pid.localeCompare(b.pid))[0]; p.token = token; p.joined = true; }
     p.seen = 0;
@@ -95,7 +111,10 @@
     return E.coList(g, no).includes(p) ? 2 : null;
   }
   function view() {
-    const g = G(), st = g.state, p = me(), R = st.r[st.round] || {}, n = st.round, role = posOf(g, p), on = E.active(g);
+    const g = G(), st = g.state, p = me();
+    if (!p || p.team_no == null) return { now: Date.now(), status: "noteam" };
+    if (!E.inGame(g).includes(p)) return { now: Date.now(), status: "staff" };
+    const R = st.r[st.round] || {}, n = st.round, role = posOf(g, p), on = E.active(g);
     const out = { now: Date.now(), status: "ok", name: p.name, team_no: p.team_no, team_name: E.teamName(g, p.team_no), sign: p.sign, surveyed: !!p.survey, role,
       crew: g.people.filter((x) => x.team_no === p.team_no).map((x) => ({ uid: x.uid, name: x.name, sign: x.sign, ready: on.includes(x), outs: E.outings(g, x.pid, n), now: posOf(g, x), me: x === p })) };
     if (st.phase === "BRIEF") out.can = can(g, p);
@@ -117,7 +136,7 @@
 
   const RPC = {
     wc_starcrew_me: () => {},
-    wc_starcrew_sign(a) { me().sign = a.p_sign; },
+    wc_starcrew_sign(a) { const p = me(); if (p.sign != null) no("별자리는 바꿀 수 없어요. 틀렸다면 진행자에게 말씀해 주세요"); p.sign = a.p_sign; },
     wc_starcrew_survey(a) { me().survey = a.p_survey; },
     wc_starcrew_captain(a) {
       const g = G(), p = me(), n = g.state.round;
@@ -168,15 +187,22 @@
 
   window.StarcrewDemo = function (action, a, s) {
     if (!S) boot(s);
+    sync();
+    if (action === "roster_replaced") { useLive(); save(); return null; } // 올린 명단으로 바로 해 볼 수 있게
     if (action === "wc_starcrew_board") return board();
-    if (RPC[action]) { const had = G().people.some((p) => p.token === token); RPC[action](a); const out = view(); if (action !== "wc_starcrew_me" || !had) save(); return out; }
+    if (RPC[action]) { caller = String(a.p_knox_id || "").trim().toLowerCase(); const had = G().people.some((p) => (G().run === "live" ? p.pid === caller && p.joined : p.token === token)); RPC[action](a); const out = view(); if (action !== "wc_starcrew_me" || !had) save(); return out; }
     if (!action.startsWith("starcrew_")) return null;
     const name = action.slice(9);
     let saved = 0;
     if (name === "results") return { table: E.resultTable(G()) };
     if (name === "rehearsal_start") { D.runs.rehearsal = rehearsal(G().state); D.active = "rehearsal"; }
-    else if (name === "rehearsal_stop" || name === "wipe") { D = { active: "live", runs: { live: live(G().state) } }; D.runs.live.state.tick = Date.now() % 1e6; }
-    else if (name === "signs") { D.runs.live = D.runs.live || live(null); live(null).people.forEach((p) => { if (!D.runs.live.people.some((x) => x.pid === p.pid)) D.runs.live.people.push(p); }); saved = E.act(D.runs.live, name, a, Date.now()).ops.length; }
+    else if (name === "rehearsal_stop") {
+      const { plan, content, settings, skills } = D.runs.rehearsal ? D.runs.rehearsal.state : G().state;
+      useLive();
+      if (G().state.phase === "LOBBY") Object.assign(G().state, { plan, content, settings, skills });
+      delete D.runs.rehearsal;
+    } else if (name === "wipe") { D = { active: "live", runs: { live: live(G().state) } }; D.runs.live.state.tick = Date.now() % 1e6; }
+    else if (name === "signs") { useLive(); saved = E.act(G(), name, a, Date.now()).ops.length; }
     else if (name !== "view") E.act(G(), name, a, Date.now());
     G().now = Date.now();
     if (name !== "view") save();

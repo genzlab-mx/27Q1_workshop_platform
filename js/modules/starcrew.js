@@ -182,16 +182,16 @@
     if (me.status === "blocked") return alone("다른 휴대폰에서 참여 중이에요", "이 Knox ID는 이미 다른 휴대폰에서 쓰고 있어요.\n본인이라면 진행자에게 문의해 주세요.");
     if (me.status !== "ok") return alone("자리가 없어요", "진행자에게 문의해 주세요.");
     const top = pub.run === "rehearsal" ? h("div.c-test", "리허설 중 · " + me.team_name + " " + me.name + " 역할이에요") : null;
-    if (me.sign == null) return fold(top, pickSign(p, me));
+    if (me.sign == null) return fold(top, pickSign(p));
     if (p.meKey !== p.key && !["LOBBY", "RULES"].includes(pub.phase)) return fold(top, say("잠시만요", "새 화면을 불러오고 있어요.")); // 예전 내용으로 잘못 그리지 않습니다
-    if (pub.phase === "LOBBY" && p.form.edit) return fold(top, pickSign(p, me));
     if (pub.survey && !me.surveyed && ["LOBBY", "RULES", "BRIEF"].includes(pub.phase)) return fold(top, survey(p, pub));
     return fold(top, ...[].concat(SCENES[pub.phase](p, pub, me, is)));
   }
 
-  function pickSign(p, me) {
-    const v = p.form.sign != null ? p.form.sign : me.sign;
-    return box(h("div.c-title", "내 별자리를\n골라 주세요"), h("div.c-signs", ...E.SIGNS.map((s, i) => h("button", { type: "button", "aria-pressed": String(v === i), onclick: () => { p.form.sign = i; draw(p); } },
+  // 명단에 별자리가 없는 사람만 한 번 고릅니다. 정한 뒤에는 진행자만 바꿀 수 있습니다.
+  function pickSign(p) {
+    const v = p.form.sign;
+    return box(h("div.c-title", "내 별자리를\n골라 주세요"), h("p.c-sub", "한 번 정하면 바꿀 수 없어요."), h("div.c-signs", ...E.SIGNS.map((s, i) => h("button", { type: "button", "aria-pressed": String(v === i), onclick: () => { p.form.sign = i; draw(p); } },
       face(i), h("b", s.name), h("span", day(s.from) + "~" + day(s.to))))),
       h("button.c-gold", { type: "button", disabled: v == null || p.busy, onclick: () => send(p, "sign", { p_sign: v }, () => { p.form = {}; }) }, p.busy ? "저장하는 중…" : v == null ? "별자리를 눌러 주세요" : E.SIGNS[v].name + "로 정하기"));
   }
@@ -203,14 +203,14 @@
   }
 
   // 내 캐릭터 카드
-  const myCard = (me, extra) => { const s = E.SIGNS[me.sign], k = skill(me.sign); return box(face(me.sign, ".big"), h("div.c-role", s.title), h("div.c-title", s.name),
-    h("div.c-skill", h("b", "특기 · " + k.name), h("span", k.text), k.info ? h("small", "우리 100명 · 용암 다리 · 이상한 무인도 · 욕심쟁이 동굴에서만 쓸 수 있어요") : null), extra); };
+  const myCard = (me) => { const s = E.SIGNS[me.sign], k = skill(me.sign); return box(face(me.sign, ".big"), h("div.c-role", s.title), h("div.c-title", s.name),
+    h("div.c-skill", h("b", "특기 · " + k.name), h("span", k.text), k.info ? h("small", "우리 100명 · 용암 다리 · 이상한 무인도 · 욕심쟁이 동굴에서만 쓸 수 있어요") : null)); };
   const crewList = (me, outs) => h("div.cc.left", h("h3", me.team_name + " 원정대"), h("div.c-crew", ...me.crew.map((x) => h("div" + (x.me ? ".me" : ""), face(x.sign), h("b", x.name), h("span", x.sign == null ? "별자리 고르는 중" : !x.ready ? "입장 전" : outs && x.now ? "이번 대장" : outs && x.outs ? "대장 " + x.outs + "번 ✓" : skill(x.sign).name)))), h("button.linklike", { type: "button", onclick: () => openGuide(P) }, "ⓘ 별자리 특기 한눈에 보기"));
   const missionCard = (pub, m) => box(h("div.c-round", pub.round + " / " + pub.rounds + " 라운드"), h("div.c-emoji", m.icon), h("div.c-title", m.name), h("p.c-sub", m.rule));
   const timerRow = (pub, label) => h("div.c-timer", h("span", label), h("b", { "data-timer": "1" }, clock(remain(pub))), pub.left != null ? h("em", "일시정지") : null);
 
   const SCENES = {
-    LOBBY: (p, pub, me) => [myCard(me, h("button.linklike", { type: "button", onclick: () => { p.form = { edit: true }; draw(p); } }, "별자리 바꾸기")), crewList(me)],
+    LOBBY: (p, pub, me) => [myCard(me), crewList(me)],
     RULES: (p, pub, me) => [h("div.cc.left", h("h3", "작전 짜기: 누가 언제 나갈까요?"), h("p.c-sub", "라운드마다 한 명이 대장으로 나가고, 모두 한 번씩 나갑니다. 대장의 특기를 쓸 수 있으니 언제 나가면 좋을지 정해 보세요!"),
       h("div.c-plan", ...pub.plan.map((id, i) => { const m = E.mission(id); return h("div", h("i", String(i + 1)), h("b", m.icon + " " + m.name), h("span", skill(me.sign).info && !m.info ? "내 특기 사용 불가" : "")); }))),
       h("div.cc.left", h("div.c-mini", face(me.sign), h("div", h("b", skill(me.sign).name), h("span", skill(me.sign).text)))), crewList(me)],

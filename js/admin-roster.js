@@ -25,7 +25,7 @@ window.WSAdminRoster = (function () {
   const stateText = (p) => (p.joined_at ? "참석" : ctx.isLate(p) ? (p.late_min ? p.late_min + "분 " : "") + "지각 예정" : "미참석");
 
   // ── 명단 읽기: "Knox ID, 이름, 조" (쉼표 또는 엑셀에서 복사한 탭) ─────────────
-  // 네 번째 칸은 게임 모듈이 onRoster 로 가져다 씁니다. 예: 별자리
+  // 네 번째 칸부터는 게임 모듈이 onRoster 로 가져다 씁니다. 예: 별자리
   function parse(text) {
     const rows = [], bad = [], extra = [], seen = new Map();
     let first = true;
@@ -49,7 +49,8 @@ window.WSAdminRoster = (function () {
       }
       seen.set(knox_id, line);
       rows.push({ line, knox_id, name, team_no });
-      if (c[3]) extra.push({ knox_id, text: c[3] });
+      const more = c.slice(3).filter(Boolean);
+      if (more.length) extra.push({ knox_id, text: more[0], cells: more });
     });
     return { rows, bad, extra };
   }
@@ -71,7 +72,11 @@ window.WSAdminRoster = (function () {
     const out = await ctx.api("roster_import", { rows, replace }, button);
     if (!out) return;
     ctx.toast(out.imported + "명을 올렸어요");
-    if (extra.length) for (const m of Object.values(window.WS.modules)) if (m.onRoster) await m.onRoster(extra, ctx, button);
+    if (extra.length) for (const m of Object.values(window.WS.modules)) if (m.onRoster) {
+      // 못 읽은 사람은 알림이 사라진 뒤에도 볼 수 있게 남깁니다
+      const note = await m.onRoster(extra, ctx, button, rows.length - extra.length);
+      if (note) { ui.csvErr.textContent += (ui.csvErr.hidden ? "" : "\n") + note; ui.csvErr.hidden = false; }
+    }
     ui.csv.value = "";
     ui.replace.checked = false;
   }

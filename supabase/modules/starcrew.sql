@@ -284,6 +284,7 @@ begin
 end;
 $$;
 
+-- 명단에 별자리가 없는 사람만 한 번 고릅니다. 이미 있으면 진행자만 바꿀 수 있습니다.
 create or replace function public.wc_starcrew_sign(p_knox_id text, p_token text, p_sign integer)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
@@ -291,8 +292,8 @@ declare
 begin
   if p_sign is null or p_sign not between 0 and 11 then
     raise exception '별자리를 골라 주세요';
-  elsif c ->> 'phase' <> 'LOBBY' and c ->> 'my_sign' is not null then
-    raise exception '게임이 시작되어 바꿀 수 없어요. 진행자에게 문의해 주세요';
+  elsif c ->> 'my_sign' is not null then
+    raise exception '별자리는 바꿀 수 없어요. 틀렸다면 진행자에게 말씀해 주세요';
   end if;
   update public.starcrew_players set sign = p_sign where run = c ->> 'run' and pid = c ->> 'who';
   return public.wc_starcrew_me(p_knox_id, p_token);

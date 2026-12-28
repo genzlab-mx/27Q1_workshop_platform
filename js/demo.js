@@ -34,9 +34,7 @@ window.WSDemo = (function () {
   function shared() {
     const out = { program };
     FIELDS.forEach((k) => { out[k] = S.session[k]; });
-    // 미리보기 휴대폰의 주인(demo.user1)이 명단에서 빠졌으면 명단은 그 탭에만 둡니다
-    if (person("demo.user1")) Object.assign(out, { teams: S.teams, participants: S.participants });
-    return out;
+    return Object.assign(out, { teams: S.teams, participants: S.participants });
   }
   function adopt(v) {
     program = S.session.program = v.program;
@@ -109,6 +107,7 @@ window.WSDemo = (function () {
       });
       S.teams.sort((x, y) => x.team_no - y.team_no);
       changed();
+      if (a.replace) modules("roster_replaced", {});
       return { imported: a.rows.length };
     },
     participant_update(a) {
@@ -139,6 +138,11 @@ window.WSDemo = (function () {
   };
 
   return {
+    // 미리보기 휴대폰의 주인. 명단을 새로 올렸으면 그 명단의 첫 번째 조원
+    owner() {
+      const p = person("demo.user1") || S.participants.find((x) => x.team_no != null && !(team(x.team_no) || {}).is_staff);
+      return p ? p.knox_id : "";
+    },
     session: () => Promise.resolve(copy(S.session)),
     subscribe: (fn) => { listeners.push(fn); },
     async rpc(name, args) {

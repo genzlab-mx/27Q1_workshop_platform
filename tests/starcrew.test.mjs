@@ -16,8 +16,9 @@ const go = (G, name, a) => E.act(G, name, a || {}, 1000);
 const until = (G, phase) => { for (let i = 0; i < 80 && G.state.phase !== phase; i++) go(G, "next"); assert.equal(G.state.phase, phase); };
 
 test("별자리: 이름, 기호, 생일을 모두 읽는다", () => {
-  for (const [t, i] of [["사자자리", 4], ["사자", 4], ["♌", 4], ["♌ 사자자리", 4], ["8/1", 4], ["8월 1일", 4], ["2000-12-22", 9], ["1/19", 9], ["1.20", 10], ["leo", 4]]) assert.equal(E.parseSign(t), i, t);
-  for (const t of ["", "모름", "13/1", "2/30"]) assert.equal(E.parseSign(t), null, t);
+  for (const [t, i] of [["사자자리", 4], ["사자", 4], ["♌", 4], ["♌ 사자자리", 4], ["8/1", 4], ["8월 1일", 4], ["2000-12-22", 9], ["1/19", 9], ["1.20", 10], ["leo", 4],
+    ["사자자리(Leo)", 4], ["궁수자리", 8], ["사수", 8], ["저울자리", 6], ["천칭", 6], ["산양자리", 9], ["양자리", 0], ["게자리", 3], ["19950801", 4], ["950801", 4], ["0801", 4], ["95.8.1", 4], ["1995. 8. 1.", 4]]) assert.equal(E.parseSign(t), i, t);
+  for (const t of ["", "모름", "13/1", "2/30", "1301", "사자자리 또는 게자리"]) assert.equal(E.parseSign(t), null, t);
   for (let m = 1; m <= 12; m++) for (let d = 1; d <= 28; d++) assert.ok(E.signOf(m, d) >= 0);
 });
 test("간식 실종 사건: 답은 하나뿐이고 단서 8개가 모두 필요하다", () => {

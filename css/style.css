@@ -16,7 +16,7 @@
 }
 /* 밝은 글자(어두운 배경)일 때는 카드를 더 불투명하게 해서 카드 안의 글자가 잘 보이게 합니다 */
 [data-tone] { --on-bg: var(--main); --glass: rgba(255, 255, 255, 0.64); --logo: var(--logo-dark); --soft: rgba(255, 255, 255, 0.5); }
-[data-tone="light"] { --on-bg: #FFFFFF; --glass: rgba(255, 255, 255, 0.84); --logo: brightness(0) invert(1); --soft: rgba(255, 255, 255, 0.8); }
+[data-tone="light"] { --on-bg: #FFFFFF; --glass: rgba(255, 255, 255, 0.92); --logo: brightness(0) invert(1); --soft: rgba(255, 255, 255, 0.9); }
 
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
