@@ -15,7 +15,7 @@
     if (out && done) ctx.toast(done);
     return out;
   }
-  // 조용히 다시 읽기. 리허설에서는 가짜 참가자들도 함께 움직입니다.
+  // 조용히 다시 읽기. 리허설에서는 휴대폰이 없는 사람들도 알아서 움직입니다.
   async function refresh() {
     if (asking) return;
     asking = true;
@@ -118,12 +118,13 @@
   }
 
   // ── 진행 ──
+  const fake = () => Z.people.some((p) => p.pid.startsWith("bot."));
   function drawHead(st, R) {
     const m = st.round && !["RESULTS"].includes(st.phase) ? E.missionNow(st) : null;
     fill(ui.head, [Z.run, st.phase, st.round, st.plan, st.settings, st.timer, st.award, active(), Z.caseAnswer, R.hint, R.truth, Z.surveyed], () => {
       const timer = ["MEET", "SKILL", "VOTE"].includes(st.phase), paused = st.timer.left != null;
       return [
-        Z.run === "rehearsal" ? h("div.sub.warn", h("b", "리허설 중"), " · 가짜 참가자 100명이에요. 실제 참가자와 점수에는 영향이 없습니다. 끝나면 '설정 · 마무리'에서 리허설을 끝내 주세요.") : null,
+        Z.run === "rehearsal" ? h("div.sub.warn", h("b", "리허설 중"), " · " + (fake() ? "명단에 조가 2개보다 적어 가짜 참가자 100명으로 해요." : "명단의 " + Z.people.length + "명이 모두 입장한 것으로 해요.") + " 실제 게임의 별자리와 점수에는 영향이 없습니다. 끝나면 '설정 · 마무리'에서 리허설을 끝내 주세요.") : null,
         active() ? null : h("div.between.sub.warn", h("span", "지금 다른 프로그램이 진행 중이라 참가자에게 게임이 보이지 않아요."), btn(".coral", "모든 화면에 게임 띄우기", (b) => ctx.api("set_program", { program: "starcrew" }, b))),
         h("div.between", h("div", h("div.ca-phase", (m ? st.round + "/" + st.plan.length + " " + m.icon + " " + m.name + " · " : "") + E.PHASES[st.phase] + (st.phase === "RESULTS" ? " " + st.award + "/" + E.awardList(st).length : "")),
           h("div.sub", !m ? (st.phase === "LOBBY" && st.plan.includes("hundred") ? "우리 100명 설문 답 " + Z.surveyed + "명" : "") : m.id === "hundred" ? "정답 " + (R.truth == null ? "은 회의를 시작할 때 정해져요 (설문 답 " + Z.surveyed + "명)" : R.truth + "명 / " + R.n + "명") + " · 진행자만 보세요" : Z.caseAnswer ? "정답: " + Z.caseAnswer + " · 진행자만 보세요" : m.rule), st.phase === "REVEAL" && R.results ? h("div.sub", "발표 화면에서 결과와 특기를 차례로 보여 줍니다. 약 " + Math.round(E.revealPlan(R.results).end / 1000 + 2) + "초 걸리니, 누적 순위가 나온 뒤에 넘겨 주세요.") : null),
@@ -279,10 +280,10 @@
         btn("", "시간 저장", save),
         h("div.sub", "체크는 누르는 즉시 저장돼요. 시간은 저장을 누르면 다음 단계부터 적용돼요. 간식 실종 사건은 회의가 2분, 비밀 협상은 1분 더 길어요. 지금 설정이면 약 " + minutes(st) + "분이 걸려요.")];
     });
-    fill(ui.test, Z.run, () => (Z.run === "rehearsal"
-      ? [h("h2", "리허설"), h("div.sub", "가짜 참가자들이 알아서 답을 냅니다. 관리 화면을 열어 둔 동안만 움직여요. 휴대폰으로 출석하면 가짜 참가자 한 명의 역할을 맡아 볼 수 있어요."), h("div.row-btns", btn(".coral", "리허설 끝내기", async (b) => { if (await ctx.ask("리허설 자료를 지우고 실제 게임으로 돌아갈까요?\n리허설에서 고친 미션과 설정은 남아요.", "끝내기")) act("rehearsal_stop", {}, b, "실제 게임으로 돌아왔어요"); }),
+    fill(ui.test, [Z.run], () => (Z.run === "rehearsal"
+      ? [h("h2", "리허설"), h("div.sub", "휴대폰으로 들어오지 않은 사람은 알아서 설문과 답을 냅니다. 관리 화면을 열어 둔 동안만 움직여요. 휴대폰으로 출석하면 본인 자리를, 운영진은 빈자리 하나를 맡아요. 명단이나 운영진 참가를 바꿨으면 '리허설 처음부터'를 눌러 주세요."), h("div.row-btns", btn(".coral", "리허설 끝내기", async (b) => { if (await ctx.ask("리허설 자료를 지우고 실제 게임으로 돌아갈까요?\n리허설에서 고친 미션과 설정은 남아요.", "끝내기")) act("rehearsal_stop", {}, b, "실제 게임으로 돌아왔어요"); }),
         btn(".ghost", "리허설 처음부터", async (b) => { if (await ctx.ask("리허설을 처음부터 다시 할까요?", "다시 하기")) act("rehearsal_start", {}, b, "리허설을 새로 시작했어요"); }))]
-      : [h("h2", "리허설"), h("div.sub", "가짜 참가자 100명, 13개 조로 처음부터 시상까지 해 봅니다. 실제 자료와 섞이지 않아요."), h("div.row-btns", btn("", "리허설 시작", async (b) => { if (await ctx.ask("모든 화면을 리허설로 바꿀까요?\n실제 게임이 진행 중이었다면 리허설을 끝낸 뒤 이어서 할 수 있어요.", "시작")) act("rehearsal_start", {}, b, "리허설을 시작했어요"); }))]));
+      : [h("h2", "리허설"), h("div.sub", "실제 명단의 모든 사람이 입장한 것으로 하고 처음부터 시상까지 해 봅니다. 별자리가 없는 사람은 리허설에서만 무작위로 정해요. 실제 자료와 섞이지 않아요."), h("div.row-btns", btn("", "리허설 시작", async (b) => { if (await ctx.ask("모든 화면을 리허설로 바꿀까요?\n실제 게임이 진행 중이었다면 리허설을 끝낸 뒤 이어서 할 수 있어요.", "시작")) act("rehearsal_start", {}, b, "리허설을 시작했어요"); }))]));
     fill(ui.end, [st.phase, Z.run], () => [h("h2", "마무리"),
       h("div.row-btns", btn(".ghost", "결과 CSV 받기", async (b) => { const out = await act("results", {}, b); if (out) WS.csv("별자리원정대_결과.csv", out.table); }, { disabled: st.phase !== "RESULTS" }), btn(".ghost", "게임 처음부터", async (b) => {
         if (await ctx.ask("점수와 답을 모두 지우고 입장 단계로 돌아갈까요?\n별자리, 설문, 미션 내용은 그대로 남아요.", "처음부터")) act("restart", {}, b, "처음으로 돌아왔어요"); })),

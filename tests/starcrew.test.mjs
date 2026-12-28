@@ -74,6 +74,19 @@ test("자동 선택 설정이 없는 예전 저장값은 켜진 것으로 본다
   const G = game(undefined, ["lava"]); delete G.state.settings.auto;
   until(G, "REVEAL"); assert.ok(E.publicState(G).results.every((r) => r.auto));
 });
+test("리허설은 실제 명단으로, 입장하지 않은 사람도 모두 참가한다", () => {
+  const L = game([3, 2, 2]);
+  L.teams[1].name = "두 번째"; L.teams[2].is_staff = true;
+  L.people.forEach((p) => { p.joined = false; }); L.people[0].sign = null;
+  const G = E.rehearse(L, L.state);
+  assert.deepEqual(G.people.map((p) => [p.pid, p.name, p.team_no]), L.people.slice(0, 5).map((p) => [p.pid, p.name, p.team_no]));
+  assert.deepEqual(G.teams.map((t) => t.name), ["1조", "두 번째"]);
+  assert.ok(G.people[0].sign >= 0 && L.people[0].sign === null); assert.equal(G.people[1].sign, L.people[1].sign);
+  assert.equal(E.active(G).length, 5);
+  for (let i = 0; i < 3; i++) go(G, "bots");
+  until(G, "RESULTS");
+  assert.equal(E.rehearse({ ...L, people: [] }, null).people.length, 100);
+});
 const S = (r) => r.map((x) => x.skill);
 test("지목하는 특기", () => {
   const D = [3, 1, 5, 0]; // 문제 점수 30, 10, 0(가장 깊음), 미제출 0

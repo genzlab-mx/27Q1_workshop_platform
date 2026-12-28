@@ -693,10 +693,19 @@
     else if (o.op === "vote") { G.votes = G.votes.filter((v) => !(v.round === o.round && v.pid === o.pid)); G.votes.push({ round: o.round, pid: o.pid, team_no: o.team_no }); }
   }
 
-  // ── 리허설: 가짜 참가자 ───────────────────────────────────────────
+  // ── 리허설 ───────────────────────────────────────────
   function makeBots() {
     const a = "김이박최정강조윤장임한오서신권황안송류홍", b = ["민준", "서연", "도윤", "지우", "하준", "서현", "예준", "수아", "지호", "하은", "시우", "지민", "준서", "채원", "유진", "은우", "다은", "건우", "소율", "현우", "나연", "태윤", "가은"];
     return Array.from({ length: 100 }, (_, i) => ({ pid: "bot." + String(i + 1).padStart(3, "0"), name: a[(i * 7) % a.length] + b[i % b.length], team_no: (i % 13) + 1, sign: Math.floor(Math.random() * 12), survey: null }));
+  }
+  // 리허설 한 판을 만듭니다. 실제 명단의 사람이 모두 입장한 것으로 하고, 별자리가 없는 사람은 리허설에서만 무작위로 정합니다.
+  // 명단에 조가 2개보다 적으면 가짜 참가자 100명으로 합니다. old: 이어 쓸 미션과 설정이 든 상태
+  function rehearse(live, old) {
+    const state = newState(old);
+    const list = inGame({ ...live, state }).map((p) => ({ pid: p.pid, name: p.name, team_no: p.team_no, sign: p.sign == null ? Math.floor(Math.random() * 12) : p.sign, survey: null }));
+    const real = new Set(list.map((p) => p.team_no)).size > 1, people = real ? list : makeBots();
+    return { run: "rehearsal", rev: 0, now: live.now, state, people, caps: [], answers: [], votes: [],
+      teams: [...new Set(people.map((p) => p.team_no))].sort((a, b) => a - b).map((no) => ({ team_no: no, name: real ? teamName(live, no) : no + "조", is_staff: false })) };
   }
   const shuffle = (list) => list.map((x) => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
   function botAnswer(G, no) {
@@ -745,5 +754,5 @@
 
   const ACTIONS = ["next", "prev", "timer", "captain", "answer", "hide", "redeal", "hint", "sign", "signs", "unlink", "plan", "content", "settings", "skills", "adjust", "adjust_delete", "restart", "bots"];
   root.StarcrewEngine = { SIGNS, FX, SKILLS, skillOf, MISSIONS, LAVA, PHASES, CASES, CONTENT, AWARD_NAMES, PROXY, ACTIONS, mission, signOf, parseSign, clueTexts, solveCase, caseAnswer, validAnswer, answerText, readAnswer,
-    lavaLimit, groupsOf, neighbor, decide, settle, revealPlan, eligible, coList, options, useSkill, outings, active, inGame, teamNos, teamName, label, josa, capOf, answerOf, missionNow, totals, ranking, awards, awardList, newState, publicState, adminView, act, apply, makeBots, resultTable, surveyOpen };
+    lavaLimit, groupsOf, neighbor, decide, settle, revealPlan, eligible, coList, options, useSkill, outings, active, inGame, teamNos, teamName, label, josa, capOf, answerOf, missionNow, totals, ranking, awards, awardList, newState, publicState, adminView, act, apply, makeBots, rehearse, resultTable, surveyOpen };
 })(globalThis);

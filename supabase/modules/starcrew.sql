@@ -18,9 +18,9 @@ create table if not exists public.starcrew_state (
 
 create table if not exists public.starcrew_players (
   run       text not null check (run in ('live', 'rehearsal')),
-  pid       text not null,                 -- 실제 게임은 Knox ID, 리허설은 bot.001
+  pid       text not null,                 -- 실제 게임은 Knox ID, 리허설은 명단의 Knox ID 또는 bot.001
   uid       uuid not null default gen_random_uuid() unique, -- 휴대폰에는 Knox ID 대신 이 번호를 보냅니다
-  knox_id   text references public.participants (knox_id) on delete cascade on update cascade,
+  knox_id   text references public.participants (knox_id) on delete cascade on update cascade, -- 리허설에서는 그 자리를 맡은 휴대폰의 Knox ID
   name      text,                          -- 리허설에서만 씁니다. 실제 이름과 조는 participants 에서 읽습니다
   team_no   integer,
   sign      integer check (sign between 0 and 11),
@@ -89,6 +89,12 @@ returns boolean language sql volatile set search_path = '' as $$
     or (jsonb_typeof(pub -> 'ends') = 'number' and extract(epoch from clock_timestamp()) * 1000 <= (pub ->> 'ends')::numeric + 1000), false);
 $$;
 
+-- 리허설의 조 이름: 실제 명단이면 정해 둔 조 이름, 가짜 참가자(bot.)면 번호
+create or replace function public.starcrew_team_name(p_pid text, p_team integer)
+returns text language sql stable set search_path = '' as $$
+  select coalesce((select t.name from public.teams t where t.team_no = p_team and p_pid not like 'bot.%'), p_team || '조');
+$$;
+
 create or replace function public.starcrew_people(p_run text)
 returns table (pid text, uid uuid, name text, team_no integer, team_name text, staff boolean, sign integer, survey jsonb, token text, last_seen timestamptz)
 language sql stable set search_path = '' as $$
@@ -98,7 +104,7 @@ language sql stable set search_path = '' as $$
     left join public.starcrew_players z on z.run = 'live' and z.pid = p.knox_id
    where p_run = 'live'
   union all
-  select z.pid, z.uid, z.name, z.team_no, z.team_no || '조', false, z.sign, z.survey, z.token, z.last_seen
+  select z.pid, z.uid, z.name, z.team_no, public.starcrew_team_name(z.pid, z.team_no), false, z.sign, z.survey, z.token, z.last_seen
     from public.starcrew_players z where p_run = 'rehearsal' and z.run = 'rehearsal';
 $$;
 
@@ -165,10 +171,18 @@ begin
   end if;
   h := encode(sha256(convert_to(p_token, 'UTF8')), 'hex');
   if p_run = 'rehearsal' then
-    -- 리허설: 가짜 참가자 한 명의 자리를 맡습니다
+    -- 리허설: 명단에 있는 사람은 본인 자리를, 없는 사람(운영진 등)은 빈자리 하나를 맡습니다
+    update public.starcrew_players set token = null, knox_id = null, last_seen = null
+     where run = 'rehearsal' and token = h and knox_id is distinct from v; -- 같은 휴대폰으로 다른 사람이 들어온 경우
+    if exists (select 1 from public.starcrew_players where run = 'rehearsal' and pid = v) then
+      -- 다른 사람이 빌려 쓰던 자리면 본인이 돌려받습니다
+      update public.starcrew_players set token = h, knox_id = v, last_seen = now()
+       where run = 'rehearsal' and pid = v and (token is null or token = h or knox_id is distinct from v) returning pid into out;
+      return out;
+    end if;
     update public.starcrew_players set last_seen = now() where run = 'rehearsal' and token = h returning pid into out;
     if out is null then
-      update public.starcrew_players set token = h, last_seen = now()
+      update public.starcrew_players set token = h, knox_id = v, last_seen = now()
        where run = 'rehearsal' and pid = (select z.pid from public.starcrew_players z where z.run = 'rehearsal' and z.token is null
                                            order by z.team_no, z.pid limit 1 for update skip locked)
       returning pid into out;
@@ -216,7 +230,7 @@ begin
   end if;
   who := public.starcrew_claim(r, p_knox_id, p_token);
   if who is null then
-    return out || jsonb_build_object('status', case when r = 'live' then 'blocked' else 'full' end);
+    return out || jsonb_build_object('status', case when r = 'live' or exists (select 1 from public.starcrew_players where run = r and pid = lower(btrim(p_knox_id))) then 'blocked' else 'full' end);
   end if;
   select * into me from public.starcrew_people(r) x where x.pid = who;
   select x.now into role from public.starcrew_team(r, me.team_no, n) x where x.pid = who;
@@ -521,7 +535,7 @@ begin
     'rev', coalesce((select s.rev from public.starcrew_state s where s.run = v), 0),
     'state', (select s.state from public.starcrew_state s where s.run = v),
     'teams', case when v = 'live' then coalesce((select jsonb_agg(jsonb_build_object('team_no', t.team_no, 'name', t.name, 'is_staff', t.is_staff) order by t.team_no) from public.teams t), '[]'::jsonb)
-             else coalesce((select jsonb_agg(distinct jsonb_build_object('team_no', z.team_no, 'name', z.team_no || '조', 'is_staff', false)) from public.starcrew_players z where z.run = v), '[]'::jsonb) end,
+             else coalesce((select jsonb_agg(distinct jsonb_build_object('team_no', z.team_no, 'name', public.starcrew_team_name(z.pid, z.team_no), 'is_staff', false)) from public.starcrew_players z where z.run = v), '[]'::jsonb) end,
     'people', coalesce((select jsonb_agg(jsonb_build_object('pid', x.pid, 'name', x.name, 'team_no', x.team_no, 'sign', x.sign, 'survey', x.survey, 'joined', x.token is not null,
                  'seen', floor(extract(epoch from clock_timestamp() - x.last_seen))) order by x.name, x.pid) from public.starcrew_people(v) x), '[]'::jsonb),
     'caps', coalesce((select jsonb_agg(jsonb_build_object('round', c.round, 'team_no', c.team_no, 'pos', c.pos, 'pid', c.pid)) from public.starcrew_caps c where c.run = v), '[]'::jsonb),
@@ -619,7 +633,7 @@ $$;
 -- 5) 함수 실행 권한 --------------------------------------------------------
 
 revoke all on function
-  public.starcrew_pub(), public.starcrew_open(jsonb), public.starcrew_people(text), public.starcrew_team(text, integer, integer),
+  public.starcrew_pub(), public.starcrew_open(jsonb), public.starcrew_people(text), public.starcrew_team_name(text, integer), public.starcrew_team(text, integer, integer),
   public.starcrew_can(text, integer, integer, integer, text), public.starcrew_valid(text, jsonb, jsonb, integer),
   public.starcrew_claim(text, text, text), public.starcrew_enter(text, text, integer),
   public.wc_starcrew_me(text, text), public.wc_starcrew_sign(text, text, integer), public.wc_starcrew_survey(text, text, jsonb),
@@ -637,6 +651,6 @@ grant execute on function
 to anon, authenticated, service_role;
 
 grant execute on function
-  public.starcrew_pub(), public.starcrew_open(jsonb), public.starcrew_people(text),
+  public.starcrew_pub(), public.starcrew_open(jsonb), public.starcrew_people(text), public.starcrew_team_name(text, integer),
   public.admin_starcrew_load(text), public.admin_starcrew_save(uuid, text, integer, jsonb, jsonb, jsonb)
 to service_role;

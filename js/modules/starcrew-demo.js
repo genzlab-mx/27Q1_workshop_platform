@@ -15,6 +15,14 @@
     G.state.tick = Date.now() % 1e6;
     return G;
   }
+  const again = () => { // 리허설 시작: 실제 서버처럼 명단의 사람으로
+    const g = E.rehearse(D.runs.live || live(G().state), G().state);
+    g.people.forEach((p) => Object.assign(p, { uid: "u" + p.pid, joined: false, seen: null, token: null }));
+    g.people.sort((a, b) => a.name.localeCompare(b.name) || a.pid.localeCompare(b.pid));
+    g.now = Date.now();
+    g.state.tick = Date.now() % 1e6;
+    return g;
+  };
   const live = (old) => ({ run: "live", now: Date.now(), state: E.newState(old), caps: [], answers: [], votes: [], teams: S.teams,
     people: S.participants.map((p) => ({ pid: p.knox_id, uid: "u" + p.knox_id, name: p.name, team_no: p.team_no, sign: null, survey: null, joined: false, seen: null, token: null })) });
   const G = () => D.runs[D.active];
@@ -98,7 +106,8 @@
       if (mine) { mine.joined = true; mine.seen = 0; }
       return mine;
     }
-    let p = g.people.find((x) => x.token === token);
+    let p = g.people.find((x) => x.pid === caller) || g.people.find((x) => x.token === token);
+    if (p && !p.joined) { p.token = token; p.joined = true; }
     if (!p) { p = g.people.filter((x) => !x.token && x.team_no != null).sort((a, b) => a.team_no - b.team_no || a.pid.localeCompare(b.pid))[0]; p.token = token; p.joined = true; }
     p.seen = 0;
     return p;
@@ -190,12 +199,12 @@
     sync();
     if (action === "roster_replaced") { useLive(); save(); return null; } // 올린 명단으로 바로 해 볼 수 있게
     if (action === "wc_starcrew_board") return board();
-    if (RPC[action]) { caller = String(a.p_knox_id || "").trim().toLowerCase(); const had = G().people.some((p) => (G().run === "live" ? p.pid === caller && p.joined : p.token === token)); RPC[action](a); const out = view(); if (action !== "wc_starcrew_me" || !had) save(); return out; }
+    if (RPC[action]) { caller = String(a.p_knox_id || "").trim().toLowerCase(); const had = G().people.some((p) => p.joined && (p.pid === caller || (G().run !== "live" && p.token === token))); RPC[action](a); const out = view(); if (action !== "wc_starcrew_me" || !had) save(); return out; }
     if (!action.startsWith("starcrew_")) return null;
     const name = action.slice(9);
     let saved = 0;
     if (name === "results") return { table: E.resultTable(G()) };
-    if (name === "rehearsal_start") { D.runs.rehearsal = rehearsal(G().state); D.active = "rehearsal"; }
+    if (name === "rehearsal_start") { D.runs.rehearsal = again(); D.active = "rehearsal"; }
     else if (name === "rehearsal_stop") {
       const { plan, content, settings, skills } = D.runs.rehearsal ? D.runs.rehearsal.state : G().state;
       useLive();
