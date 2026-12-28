@@ -29,15 +29,24 @@
   }
 
   // 요청은 누른 순서대로 하나씩 보냅니다. 늦게 온 옛 응답이 새 내용을 덮지 않습니다.
-  let line = Promise.resolve();
+  let line = Promise.resolve(), waiting = 0, version = 0;
+  function accept(out) {
+    if (out.teams) roster = { teams: out.teams, participants: out.participants };
+    if (out.session) session = out.session;
+    return out;
+  }
   function enqueue(action, extra) {
-    const job = line.then(() => request(action, extra)).then((out) => {
-      if (out.teams) roster = { teams: out.teams, participants: out.participants };
-      if (out.session) session = out.session;
-      return out;
-    });
-    line = job.catch(() => {});
+    waiting++;
+    version++;
+    const job = line.then(() => request(action, extra)).then(accept);
+    line = job.catch(() => {}).then(() => { waiting--; });
     return job;
+  }
+  // 저절로 다시 읽기. 누른 동작을 기다리게 하지 않고, 읽는 사이 무언가 바뀌었으면 결과를 버립니다.
+  async function peek(action, extra) {
+    if (waiting) return null;
+    const at = version, out = await request(action, extra);
+    return at === version ? accept(out) : null;
   }
   // 성공하면 결과를, 실패하면 이유를 알리고 null 을 돌려줍니다.
   async function api(action, extra, button) {
@@ -83,7 +92,7 @@
   const ctx = {
     get session() { return session; },
     get roster() { return roster; },
-    db: WS.db, rpc: WS.rpc, api, request: enqueue, toast, ask, askText, joinUrl: WS.joinUrl, qrSvg: WS.qrSvg,
+    db: WS.db, rpc: WS.rpc, api, request: enqueue, peek, toast, ask, askText, joinUrl: WS.joinUrl, qrSvg: WS.qrSvg,
     teamName, copy, attendance, isLate, rerender: () => render(),
   };
 
@@ -92,7 +101,13 @@
     mount(el) {
       this.buttons = programs.map((p) => {
         const b = h("button.program", { type: "button", onclick: async () => {
-          if (session.program !== p.id && await api("set_program", { program: p.id }, b)) toast("모든 화면을 '" + p.label + "'(으)로 바꿨어요");
+          const before = session.program;
+          if (before === p.id) return;
+          session = Object.assign({}, session, { program: p.id }); // 누른 즉시 표시하고, 실패하면 되돌립니다
+          render();
+          if (await api("set_program", { program: p.id }, b)) return toast("모든 화면을 '" + p.label + "'(으)로 바꿨어요");
+          if (session.program === p.id) session = Object.assign({}, session, { program: before });
+          render();
         } }, h("b", p.label), h("span", p.desc));
         b.dataset.program = p.id;
         return b;
@@ -198,12 +213,22 @@
       if (!s) return;
       const changed = s.roster_rev !== session.roster_rev;
       session = s;
+      version++;
       render();
       if (changed) refresh();
     };
-    const refresh = () => enqueue("roster").then(render, () => {});
+    // 달라진 것이 있을 때만 다시 그립니다. last_seen 은 화면에 나오지 않아 견주지 않습니다.
+    const look = () => JSON.stringify([session, roster], (k, v) => (k === "last_seen" ? undefined : v));
+    let reading = false;
+    const refresh = async () => {
+      if (reading) return;
+      reading = true;
+      const before = look();
+      try { await peek("roster"); if (look() !== before) render(); } catch (e) { /* 다음에 다시 */ }
+      reading = false;
+    };
     subscribe(session.id, follow, () => getSession().then(follow, () => {}));
-    setInterval(() => { if (!document.hidden) refresh(); }, 15000); // 입장과 투표는 실시간 알림이 없어 다시 읽습니다
+    setInterval(() => { if (!document.hidden) refresh(); }, 2000); // 입장과 투표는 실시간 알림이 없어 다시 읽습니다
   }
 
   if (demo) enqueue("roster").then(enter);

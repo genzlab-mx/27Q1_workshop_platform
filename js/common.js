@@ -42,6 +42,29 @@ window.WS = (function () {
       .subscribe((status) => { if (status === "SUBSCRIBED" && onReady) onReady(); });
   }
 
+  // 신호 채널: 내용 없이 "바뀌었으니 다시 읽으세요"만 주고받습니다. 누가 보내도 다시 읽기만 하므로 안전합니다.
+  // 신호가 막혀도 각 화면이 몇 초마다 다시 읽으므로 게임은 이어집니다.
+  function rooms(onPing) {
+    const open = new Map();
+    let queued = null;
+    return {
+      set(names) {
+        if (demo || !db) return;
+        for (const [name, r] of open) if (!names.includes(name)) { open.delete(name); db.removeChannel(r.ch); }
+        names.forEach((name) => {
+          if (open.has(name)) return;
+          const r = { on: false };
+          open.set(name, r);
+          r.ch = db.channel(code + ":" + name).on("broadcast", { event: "ping" }, () => {
+            if (!queued) queued = setTimeout(() => { queued = null; if (open.size) onPing(); }, 60); // 겹친 신호는 한 번만
+          });
+          r.ch.subscribe((s) => { r.on = s === "SUBSCRIBED"; });
+        });
+      },
+      ping(name) { const r = open.get(name); if (r && r.on) r.ch.send({ type: "broadcast", event: "ping", payload: {} }); },
+    };
+  }
+
   // 저장한 문구가 없으면 js/defaults.js 의 문구
   const texts = (session) => Object.assign({}, window.WS_DEFAULTS.texts, session && session.settings && session.settings.texts);
 
@@ -185,6 +208,6 @@ window.WS = (function () {
     };
   }
 
-  return { cfg, code, demo, configured, db, params, store, getSession, rpc, subscribe, texts, joinUrl, qrSvg,
+  return { cfg, code, demo, configured, db, params, store, getSession, rpc, subscribe, rooms, texts, joinUrl, qrSvg,
     h, mascot, toast, ask, askText, csv, modules, programs, register, createHost };
 })();

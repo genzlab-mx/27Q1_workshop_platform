@@ -19,7 +19,7 @@
 |---|---|
 | Project name | `genz-27q1` (아무 이름이나 가능) |
 | Database password | "Generate a password"로 만들고 비밀번호 관리자에 저장 |
-| Region | Northeast Asia (Seoul) |
+| Region | **Northeast Asia (Seoul)** — 꼭 확인하세요. 만든 뒤에는 바꿀 수 없고, 유럽이나 미국이면 버튼마다 1초 이상 걸립니다 |
 | Enable Data API | 체크 |
 | Automatically expose new tables | **체크 해제** |
 | Enable automatic RLS | 체크 |
@@ -74,7 +74,7 @@ sessionCode: "27q1",
 
 1. `admin.html`을 열고 비밀번호로 들어갑니다.
 2. **명단 · 조** 탭에서 `test.me, 나, 1`을 올립니다.
-3. 휴대폰으로 참여 주소를 열어 `test.me`로 출석합니다. 관리 화면에서 초록으로 바뀝니다(최대 15초).
+3. 휴대폰으로 참여 주소를 열어 `test.me`로 출석합니다. 관리 화면에서 초록으로 바뀝니다(몇 초 안).
 4. **메인 관제**에서 "석식 투표"를 누르면 휴대폰이 바로 넘어갑니다.
 5. **화면 꾸미기**에서 배경을 바꿔 저장하면 휴대폰 배경도 바뀝니다.
 6. `test.me`를 지웁니다.
@@ -88,6 +88,7 @@ sessionCode: "27q1",
 | `Invalid JWT` 또는 `Missing authorization header` | 4-5의 Verify JWT가 켜져 있음 |
 | "세션을 찾을 수 없어요" | `config.js`의 `sessionCode`와 `core.sql` 맨 아래 코드가 같은지 |
 | "서버가 모르는 동작이에요" | `functions/admin/index.ts`를 최신 코드로 다시 배포 |
+| 버튼을 누를 때마다 1~2초씩 늦음 | 프로젝트 리전이 서울인지 확인합니다. 대시보드 **Project Settings → General**에 나옵니다. 서울이 아니면 서울에 새 프로젝트를 만들어 1단계부터 다시 합니다 |
 | 화면이 30초쯤 늦게 바뀜 | 네트워크가 실시간 연결을 막는 경우입니다. 느리지만 계속 쓸 수 있습니다. **Database → Publications → supabase_realtime**에 `sessions`가 켜져 있는지도 확인 |
 | 별자리 원정대 탭에 "게임 DB가 아직 없어요" | `modules/starcrew.sql`을 실행했는지 |
 | 배경 이미지를 올리지 못함 | Storage에 `branding`이 있는지. 없으면 `core.sql`을 다시 실행 |

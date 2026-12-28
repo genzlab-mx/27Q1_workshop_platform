@@ -64,7 +64,7 @@ window.WSTheme = (function () {
     set("--point", t.point);
     set("--point-rgb", rgbOf(t.point).join(" "));
     set("--on-point", toneOf(hexLuma(t.point), t.main) === "dark" ? main : "#FFFFFF");
-    set("--point-text", deepen(t.point, 6.5));
+    set("--point-text", deepen(t.point, 8));
     // 로고 원본은 남색입니다. 기본 색이 남색이 아니면 검은 로고로 씁니다.
     set("--logo-dark", main === "#1F2540" ? "none" : "brightness(0)");
   }

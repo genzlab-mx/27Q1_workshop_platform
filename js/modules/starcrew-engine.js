@@ -347,7 +347,7 @@
   // ── 상태 만들기 ──────────────────────────────────────────────────
   function newState(old) {
     return { phase: "LOBBY", round: 0, r: {}, timer: { ends: null, left: null }, award: 0, adjust: [], tick: 0,
-      settings: Object.assign({ meet: 120, skill: 30, vote: 60, sound: true, staff: false }, old && old.settings),
+      settings: Object.assign({ meet: 120, skill: 30, vote: 60, sound: true, staff: false, auto: true }, old && old.settings),
       plan: old && old.plan ? old.plan : MISSIONS.map((m) => m.id), content: old && old.content ? old.content : copy(CONTENT), skills: old && old.skills ? old.skills : copy(SKILLS) };
   }
   // 우리 100명이 아직 남아 있으면 설문을 받습니다
@@ -377,11 +377,11 @@
       run: G.run, tick: st.tick, phase: st.phase, round: st.round, rounds: st.plan.length, plan: st.plan, sound: st.settings.sound, staff: st.settings.staff, skills: (inRound && R.skills) || st.skills || SKILLS,
       ends: st.timer.ends, left: st.timer.left, teams: nos.map((no) => ({ no, name: teamName(G, no) })),
       survey: surveyOpen(st) ? st.content.hundred.questions : null, mission: inRound ? missionNow(st).id : null, data: inRound ? brief(G) : null,
-      playing: inRound && R.nos ? R.nos : null, at: null, results: null, show: null, ranking: null, awardList: null, award: 0, awards: null,
+      playing: inRound && R.nos ? R.nos : null, autoOn: autoOn(st), auto: ["SKILL", "VOTE"].includes(st.phase) ? (R.nos || []).filter((no) => isAuto(answerOf(G, st.round, no))) : [], at: null, results: null, show: null, ranking: null, awardList: null, award: 0, awards: null,
     };
     if (st.phase === "REVEAL" && R.results) {
       out.at = R.at;
-      out.results = R.results.map(({ no, sign, sk, dec, skill, total, alt, text, notes, acts }) => ({ no, sign, sk, dec, skill, total, alt, text, notes: notes || [], acts: acts || [] }));
+      out.results = R.results.map(({ no, sign, sk, dec, skill, total, alt, auto, text, notes, acts }) => ({ no, sign, sk, dec, skill, total, alt, auto: !!auto, text, notes: notes || [], acts: acts || [] }));
       out.show = R.show;
     }
     if (["REVEAL", "BRIEF"].includes(st.phase)) out.ranking = ranking(G);
@@ -403,7 +403,7 @@
       teams: teamNos(G).map((no) => ({ no, name: teamName(G, no), eligible: st.round ? eligible(G, no).map((p) => p.pid) : [] })),
       people: G.people.map((p) => ({ pid: p.pid, name: p.name, team_no: p.team_no, sign: p.sign, plays: all.has(p), active: on.has(p), joined: !!p.joined, online: p.seen != null && p.seen < 45, outs: G.caps.filter((c) => c.pid === p.pid).length })),
       caps: G.caps.filter((c) => c.round === st.round),
-      answers: G.answers.filter((a) => a.round === st.round).map((a) => ({ team_no: a.team_no, sent: !!a.data, text: a.data ? answerText(missionNow(st).id, a.data, st.content) : null, ranked: !!a.rank, aim: a.aim == null ? null : teamName(G, a.aim), proxy: !!a.data && !a.pid })),
+      answers: G.answers.filter((a) => a.round === st.round).map((a) => ({ team_no: a.team_no, sent: !!a.data, text: a.data ? answerText(missionNow(st).id, a.data, st.content) : null, ranked: !!a.rank, aim: a.aim == null ? null : teamName(G, a.aim), proxy: !!a.data && !a.pid, auto: isAuto(a) })),
       caseAnswer: st.round && missionNow(st).id === "case" ? answerText("case", { v: [caseAnswer(st.content.case.pick).who, caseAnswer(st.content.case.pick).where] }, st.content) : null,
     };
   }
@@ -492,6 +492,29 @@
     list.forEach((no) => { R.lines[no] = answerOf(G, st.round, no).data.v.trim(); });
     setTimer(st, now, st.settings.vote);
   }
+  // 답을 내지 않은 조는 무작위로 고릅니다(설정에서 끌 수 있음). pid "auto" 는 사람이 낸 답을 덮지 않습니다.
+  const AUTO = "auto", autoOn = (st) => st.settings.auto !== false;
+  function randomAnswer(G) {
+    const st = G.state, R = cur(st), id = R.id, any = (n) => Math.floor(Math.random() * n);
+    if (id === "hundred") return { v: any(R.n + 1) };
+    if (id === "lava" || id === "cave") return { v: 1 + any(5) };
+    if (id === "island") return { v: shuffle([0, 1, 2, 3, 4, 5]).slice(0, 3) };
+    if (id === "values") return { v: shuffle([0, 1, 2, 3, 4]) };
+    if (id === "case") return { v: [any(5), any(5)] };
+    if (id === "nego") return { v: pickOne(["share", "steal"]) };
+    const [x, y] = st.content.excuse.words;
+    return { v: pickOne([x + " 떼가 " + josa(y, "을", "를") + " 점령해서 협상하고 왔습니다", y + " 버튼을 " + josa(x, "이", "가") + " 전부 눌러 놓았습니다", josa(x, "이", "가") + " 길을 물어봐서 " + y + "까지 데려다줬습니다", y + "에서 " + josa(x, "과", "와") + " 눈이 마주쳐 움직일 수 없었습니다"]) };
+  }
+  function fillAnswers(G, ops) {
+    const st = G.state, R = cur(st);
+    if (!autoOn(st)) return;
+    R.nos.forEach((no) => {
+      const a = answerOf(G, st.round, no) || {};
+      if (R.id === "values" && !a.rank) doing(G, ops, { op: "rank", round: st.round, team_no: no, rank: shuffle([0, 1, 2, 3, 4]) });
+      if (!a.data) doing(G, ops, { op: "answer", round: st.round, team_no: no, data: randomAnswer(G), pid: AUTO });
+    });
+  }
+  const isAuto = (a) => !!a && !!a.data && a.pid === AUTO;
   function openReveal(G, now) {
     const st = G.state, R = cur(st), id = R.id, caps = {}, subs = {}, alts = {}, aims = {}, ranks = {}, votes = {}, views = {}, last = {};
     R.nos.forEach((no) => {
@@ -506,7 +529,7 @@
     });
     const answer = id === "case" ? caseAnswer(st.content.case.pick) : null;
     R.results = settle({ id, nos: R.nos, caps, subs, alts, last, skills: R.skills, aims, turn: st.round - 1, name: (no) => teamName(G, no), x: { truth: R.truth, n: R.n, ranks, votes, views, answer } })
-      .map((x) => ({ ...x, co: (capOf(G, st.round, x.no, 2) || {}).pid || null, text: id === "excuse" ? (subs[x.no] ? (votes[x.no] || 0) + "표" : "미제출") : id === "values" ? (subs[x.no] && ranks[x.no] ? x.dec / 10 + "개 일치" : ranks[x.no] ? "미제출" : "순위 없음") : answerText(id, subs[x.no], st.content) }));
+      .map((x) => ({ ...x, auto: isAuto(answerOf(G, st.round, x.no)), co: (capOf(G, st.round, x.no, 2) || {}).pid || null, text: id === "excuse" ? (subs[x.no] ? (votes[x.no] || 0) + "표" : "미제출") : id === "values" ? (subs[x.no] && ranks[x.no] ? x.dec / 10 + "개 일치" : ranks[x.no] ? "미제출" : "순위 없음") : answerText(id, subs[x.no], st.content) }));
     const count = (v) => Object.values(subs).filter((s) => (Array.isArray(s.v) ? s.v.includes(v) : s.v === v)).length;
     R.show = id === "hundred" ? { truth: R.truth, n: R.n } : id === "lava" ? { counts: LAVA.map((_, i) => count(i + 1)), limit: lavaLimit(R.nos.length) }
       : id === "cave" ? { counts: [1, 2, 3, 4, 5].map(count) } : id === "island" ? { counts: st.content.island.items.map((_, i) => count(i)) }
@@ -525,11 +548,13 @@
       case "RULES": if (!active(G).length) fail("입장한 참가자가 아직 없어요"); st.round = 1; round(); return;
       case "BRIEF": openMeet(G, now, ops); st.phase = "MEET"; return;
       case "MEET":
+        fillAnswers(G, ops);
         if (M.info) { openSkill(G, now); st.phase = "SKILL"; }
         else if (M.id === "excuse" && G.answers.some((a) => a.round === st.round && a.data)) { openVote(G, now); st.phase = "VOTE"; }
         else { openReveal(G, now); st.phase = "REVEAL"; }
         return;
-      case "SKILL": case "VOTE": openReveal(G, now); st.phase = "REVEAL"; return;
+      case "SKILL": fillAnswers(G, ops); openReveal(G, now); st.phase = "REVEAL"; return;
+      case "VOTE": openReveal(G, now); st.phase = "REVEAL"; return;
       case "REVEAL": if (st.round < st.plan.length) { st.round++; round(); } else { st.phase = "RESULTS"; st.award = 0; } return;
       case "RESULTS": if (st.award >= awardList(st).length) fail("마지막 화면이에요"); st.award++; return;
     }
@@ -620,7 +645,7 @@
     } else if (name === "settings") {
       const s = a.settings || {}, num = (v, lo, hi, what) => { const n = Number(v); return intIn(n, lo, hi) ? n : fail(what + "은(는) " + lo + "~" + hi + "초로 적어 주세요"); };
       if (!!s.staff !== st.settings.staff && st.phase !== "LOBBY") fail("운영진 참여는 게임을 시작하기 전에만 바꿀 수 있어요");
-      st.settings = { meet: num(s.meet, 10, 900, "회의 시간"), skill: num(s.skill, 5, 300, "특기 시간"), vote: num(s.vote, 10, 300, "투표 시간"), sound: !!s.sound, staff: !!s.staff };
+      st.settings = { meet: num(s.meet, 10, 900, "회의 시간"), skill: num(s.skill, 5, 300, "특기 시간"), vote: num(s.vote, 10, 300, "투표 시간"), sound: !!s.sound, staff: !!s.staff, auto: s.auto !== false };
     } else if (name === "skills") {
       const list = a.reset ? copy(SKILLS) : Array.isArray(a.skills) ? a.skills : [];
       if (list.length !== 12) fail("특기 12개를 모두 정해 주세요");

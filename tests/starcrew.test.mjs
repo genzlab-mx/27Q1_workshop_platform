@@ -53,6 +53,27 @@ const fight = (fx, list, { aims = {}, last = {}, alts = {}, id = "cave", turn = 
   nos(list.length).forEach((no) => { const [f, v] = fx[no] || ["custom", null]; skills[no] = { fx: f, name: "시험", v: v || null, text: "" }; caps[no] = { pid: "p" + no, sign: no }; });
   return E.settle({ id, nos: nos(list.length), caps, subs: V(list), alts, last, aims, skills, turn, x: {} });
 };
+test("답을 내지 않은 조는 자동으로 고르고, 끄면 미제출로 둔다", () => {
+  for (const id of ["hundred", "lava", "values", "island", "nego", "cave", "case", "excuse"]) for (const on of [true, false]) {
+    const G = game(undefined, [id]);
+    G.people.forEach((p) => { p.joined = true; });
+    go(G, "settings", { settings: { ...G.state.settings, auto: on } });
+    until(G, "MEET");
+    if (id === "nego") go(G, "answer", { team_no: 1, text: "나누기" });
+    until(G, "REVEAL");
+    const R = G.state.results || G.state.round_data?.results || E.publicState(G).results;
+    assert.equal(R.length, 4, id);
+    R.forEach((r) => {
+      const own = id === "nego" && r.no === 1;
+      assert.equal(r.auto, on && !own, id + " " + on);
+      assert.equal(/미제출|순위 없음/.test(r.text), !on && !own, id + " " + on + " " + r.text);
+    });
+  }
+});
+test("자동 선택 설정이 없는 예전 저장값은 켜진 것으로 본다", () => {
+  const G = game(undefined, ["lava"]); delete G.state.settings.auto;
+  until(G, "REVEAL"); assert.ok(E.publicState(G).results.every((r) => r.auto));
+});
 const S = (r) => r.map((x) => x.skill);
 test("지목하는 특기", () => {
   const D = [3, 1, 5, 0]; // 문제 점수 30, 10, 0(가장 깊음), 미제출 0

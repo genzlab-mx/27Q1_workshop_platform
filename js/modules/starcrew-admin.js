@@ -11,6 +11,7 @@
   async function act(name, extra, button, done) {
     const out = take(await ctx.api("starcrew_" + name, extra || {}, button));
     paint();
+    if (out && room && extra && extra.team_no != null) room.ping("t" + extra.team_no); // 그 조의 휴대폰이 바로 다시 읽게
     if (out && done) ctx.toast(done);
     return out;
   }
@@ -19,9 +20,19 @@
     if (asking) return;
     asking = true;
     const bots = Z && Z.run === "rehearsal" && ["LOBBY", "RULES", "BRIEF", "MEET", "VOTE"].includes(Z.state.phase);
-    try { take(await (bots ? ctx.request("starcrew_bots", {}).catch(() => ctx.request("starcrew_view", {})) : ctx.request("starcrew_view", {}))); /* 그사이 리허설이 끝났으면 읽기만 */ failed = false; paint(); }
+    // 조용한 읽기는 진행자가 누른 동작을 기다리게 하지 않습니다. 그사이 무언가 눌렀으면 결과를 버립니다.
+    const read = Z ? ctx.peek : ctx.request;
+    try { take(await (bots ? read("starcrew_bots", {}).catch(() => read("starcrew_view", {})) : read("starcrew_view", {}))); /* 그사이 리허설이 끝났으면 읽기만 */ failed = false; paint(); }
     catch (e) { failed = e.message; paint(); }
     asking = false;
+    if (again) { again = false; refresh(); }
+  }
+  // 휴대폰에서 답이나 대장이 바뀌면 신호가 옵니다. 신호에는 내용이 없고, 다시 읽으라는 뜻만 있습니다.
+  let room = null, again = false;
+  const nudge = () => { if (asking) again = true; else refresh(); };
+  function listen() {
+    room = room || WS.rooms(nudge);
+    room.set(Z && active() ? Z.teams.map((t) => "t" + t.no) : []);
   }
 
   const btn = (cls, label, fn, props) => h("button.btn" + cls, Object.assign({ type: "button", onclick: (e) => fn(e.currentTarget) }, props), label);
@@ -96,6 +107,7 @@
     [ui.head, ui.seg].forEach((x) => { x.hidden = !Z; });
     ["play", "plan", "people", "set"].forEach((k) => { ui[k].hidden = !Z || view !== k; });
     if (!Z) return;
+    listen();
     ui.seg.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.view === view)));
     const st = Z.state;
     drawHead(st, st.r[st.round] || {});
@@ -137,7 +149,7 @@
     }
     if (st.phase === "MEET" && left() > 0) {
       const none = (R.nos || []).filter((no) => !Z.answers.some((a) => a.team_no === no && a.sent)).length;
-      if (none && !(await ctx.ask("아직 " + none + "개 조가 답을 내지 않았고 시간이 남아 있어요.\n지금 마감할까요?", "마감하기"))) return;
+      if (none && !(await ctx.ask("아직 " + none + "개 조가 답을 내지 않았고 시간이 남아 있어요.\n" + (st.settings.auto !== false ? "지금 마감하면 그 조의 답은 무작위로 정해져요. " : "") + "마감할까요?", "마감하기"))) return;
     }
     act("next", {}, b);
   }
@@ -151,12 +163,13 @@
         cap: c && st.phase !== "RESULTS" ? c.pid : null, co: co ? (person(co.pid) || {}).name : null, off: c && !(person(c.pid) || {}).online,
         members: change ? all.filter((p) => p.active).map((p) => [p.pid, p.name + " · " + signName(p.sign).replace("자리", "") + (p.outs - (c && c.pid === p.pid ? 1 : 0) > 0 ? " (이미 나감)" : "")]) : [], hidden: (R.hidden || []).includes(t.no), votes: Z.votes[t.no] || 0, clues: id === "case" && st.phase === "MEET" };
     });
-    fill(ui.board, [st.phase, id, data, Z.voted], () => [
+    const auto = st.settings.auto !== false && write;
+    fill(ui.board, [st.phase, id, data, Z.voted, auto], () => [
       h("div.between", h("h2", "조별 현황"), h("div.sub", st.phase === "VOTE" ? "투표 " + Z.voted + "명" : round ? "제출 " + data.filter((d) => d.a && d.a.sent).length + " / " + data.length + "개 조" : "입장 " + data.reduce((a, d) => a + d.ready, 0) + " / " + data.reduce((a, d) => a + d.total, 0) + "명")),
       data.length ? h("div.ca-board", ...data.map((d) => h("div.ca-team" + ((d.a && d.a.sent) || (!round && d.ready === d.total) ? ".on" : ""),
         h("div.between", h("b", d.t.name), h("span.sub", "접속 " + d.online + " · 입장 " + d.ready + "/" + d.total)),
         change ? h("label.sub", "대장" + (d.co ? " (부대장 " + d.co + ")" : "") + (d.cap && d.off && Z.run === "live" ? " · 접속 안 됨" : ""), sel(d.t.name + " 대장", [["", "아직 없음", true], ...d.members], d.cap || "", (v, s) => { s.blur(); act("captain", { team_no: d.t.no, pid: v }, null, d.t.name + " 대장을 바꿨어요"); })) : null,
-        round ? h("div.ca-sent", d.a && d.a.sent ? "● " + d.a.text + (d.a.proxy ? " (대리)" : "") : d.a && d.a.ranked ? "○ 순위 정함 · 답 기다리는 중" : "○ 미제출", d.a && d.a.aim ? h("div.sub", "◎ 특기로 " + d.a.aim + " 지목") : null) : null,
+        round ? h("div.ca-sent", d.a && d.a.sent ? "● " + d.a.text + (d.a.proxy ? " (대리)" : d.a.auto ? " (🎲 자동)" : "") : d.a && d.a.ranked ? "○ 순위 정함 · 답 기다리는 중" : auto ? "○ 고르는 중 · 안 내면 자동 선택" : "○ 미제출", d.a && d.a.aim ? h("div.sub", "◎ 특기로 " + d.a.aim + " 지목") : null) : null,
         id === "excuse" && round && d.a && d.a.sent ? h("div.row-btns", ["VOTE", "REVEAL"].includes(st.phase) ? h("span.sub", d.votes + "표") : null, btn(".ghost.small", d.hidden ? "숨김 · 다시 보이기" : "이 변명 숨기기", (b) => act("hide", { team_no: d.t.no, on: !d.hidden }, b))) : null,
         write ? h("div.row-btns", btn(".ghost.small", "답 대신 입력", () => proxy(d, id, st)), d.clues ? btn(".ghost.small", "단서 다시 나누기", (b) => act("redeal", { team_no: d.t.no }, b, d.t.name + "에서 지금 접속한 사람에게 단서를 다시 나눴어요")) : null) : null))) : h("div.empty", "명단에 조가 없어요. '명단 · 조' 탭에서 먼저 조를 나눠 주세요."),
     ]);
@@ -259,10 +272,12 @@
     fill(ui.conf, st.settings, () => {
       const s = st.settings, num = (label, v) => { const i = h("input.sel", { type: "number", value: v }); return [h("label.sub", label, i), i]; };
       const [a, meet] = num("회의 시간(초)", s.meet), [b, skill] = num("특기 시간(초)", s.skill), [c, vote] = num("변명 투표 시간(초)", s.vote);
-      const sound = h("input", { type: "checkbox", checked: s.sound }), staff = h("input", { type: "checkbox", checked: s.staff });
-      return [h("h2", "설정"), h("div.ca-form", a, b, c), h("label.check", sound, "발표 화면 효과음"), h("label.check", staff, "운영진 조도 게임에 참가"),
-        btn("", "설정 저장", async (x) => { if (await act("settings", { settings: { meet: meet.value, skill: skill.value, vote: vote.value, sound: sound.checked, staff: staff.checked } }, x, "설정을 저장했어요")) { forced(ui.conf); paint(); } }),
-        h("div.sub", "시간은 다음 단계부터 적용돼요. 간식 실종 사건은 회의가 2분, 비밀 협상은 1분 더 길어요. 지금 설정이면 약 " + minutes(st) + "분이 걸려요.")];
+      const save = async (x) => { await act("settings", { settings: { meet: meet.value, skill: skill.value, vote: vote.value, sound: sound.checked, staff: staff.checked, auto: auto.checked } }, x, "설정을 저장했어요"); forced(ui.conf); paint(); };
+      const check = (on) => h("input", { type: "checkbox", checked: on, onchange: () => save() }); // 체크는 누르는 즉시 저장
+      const sound = check(s.sound), staff = check(s.staff), auto = check(s.auto !== false);
+      return [h("h2", "설정"), h("div.ca-form", a, b, c), h("label.check", auto, "답을 내지 않은 조는 무작위로 자동 선택 (끄면 '미제출'로 0점)"), h("label.check", sound, "발표 화면 효과음"), h("label.check", staff, "운영진 조도 게임에 참가"),
+        btn("", "시간 저장", save),
+        h("div.sub", "체크는 누르는 즉시 저장돼요. 시간은 저장을 누르면 다음 단계부터 적용돼요. 간식 실종 사건은 회의가 2분, 비밀 협상은 1분 더 길어요. 지금 설정이면 약 " + minutes(st) + "분이 걸려요.")];
     });
     fill(ui.test, Z.run, () => (Z.run === "rehearsal"
       ? [h("h2", "리허설"), h("div.sub", "가짜 참가자들이 알아서 답을 냅니다. 관리 화면을 열어 둔 동안만 움직여요. 휴대폰으로 출석하면 가짜 참가자 한 명의 역할을 맡아 볼 수 있어요."), h("div.row-btns", btn(".coral", "리허설 끝내기", async (b) => { if (await ctx.ask("리허설 자료를 지우고 실제 게임으로 돌아갈까요?\n리허설에서 고친 미션과 설정은 남아요.", "끝내기")) act("rehearsal_stop", {}, b, "실제 게임으로 돌아왔어요"); }),

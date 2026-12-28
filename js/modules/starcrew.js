@@ -102,11 +102,11 @@
         P.key = k;
         P.stale = true;
         // 100명이 같은 순간에 몰리지 않게 조금씩 나누어 읽습니다
-        P.wait = Date.now() + (first ? 0 : Math.random() * 600);
+        P.wait = Date.now() + (first ? 0 : Math.random() * 250);
       }
       draw(P);
     },
-    unmount() { P.alive = false; clearInterval(P.tick); P.el.onfocusout = null; guideOff(); theme(false); },
+    unmount() { P.alive = false; clearInterval(P.tick); if (P.room) P.room.set([]); P.el.onfocusout = null; guideOff(); theme(false); },
   };
   function tick(p) {
     const pub = pubOf(p.ctx);
@@ -127,6 +127,11 @@
       sync(me.now, sent);
       if (p.key !== asked) p.stale = true;
       else { p.me = me; p.meKey = asked; }
+      // 우리 조의 누군가 답·대장을 바꾸면 바로 다시 읽습니다. 100명이 한꺼번에 연결하지 않게 조금씩 나눕니다
+      const team = me.team_no == null ? [] : ["t" + me.team_no];
+      if (!p.room) { p.room = WS.rooms(() => { p.stale = true; p.wait = Date.now() + Math.random() * 150; }); setTimeout(() => { if (p.alive) { p.near = true; p.room.set(p.team || []); } }, Math.random() * 1500); }
+      p.team = team;
+      if (p.near) p.room.set(team);
     } catch (e) { p.stale = true; p.wait = Date.now() + 2500; }
     p.loading = false;
     p.last = Date.now();
@@ -142,6 +147,7 @@
       const asked = p.key;
       const me = await p.ctx.rpc("wc_starcrew_" + name, Object.assign({ p_knox_id: p.ctx.me.knox_id, p_token: p.token }, args));
       if (p.key === asked) { p.me = me; p.meKey = asked; }
+      if (p.room && !["vote", "survey", "sign"].includes(name)) p.room.ping("t" + me.team_no);
       if (done) done();
     } catch (e) { p.ctx.toast(e.message); p.stale = true; }
     p.busy = false;
@@ -248,7 +254,7 @@
       const rank = pub.ranking.find((x) => x.no === me.team_no);
       return [round, box(h("div.c-cap", face(r.sign, ".mid"), h("div", h("span", "우리 조 점수"), h("div.c-big" + (r.total < 0 ? ".minus" : ""), signed(r.total) + "점"))),
         h("div.c-sums", h("div", h("span", "문제 점수"), h("b", signed(r.dec))), h("div", h("span", "특기 점수"), h("b", signed(r.skill)))),
-        h("p.c-sub", r.text + (r.alt ? " (두 번째 답으로 득점!)" : "")), r.notes.length ? h("div.c-notes", ...r.notes.map((n) => h("div", h("span", n.t), h("b" + (n.p < 0 ? ".minus" : ""), n.p ? signed(n.p) : "–")))) : null, h("div.c-state.on", "누적 " + rank.score + "점 · " + rank.rank + "위")),
+        h("p.c-sub", (r.auto ? "🎲 자동 선택: " : "") + r.text + (r.alt ? " (두 번째 답으로 득점!)" : "")), r.notes.length ? h("div.c-notes", ...r.notes.map((n) => h("div", h("span", n.t), h("b" + (n.p < 0 ? ".minus" : ""), n.p ? signed(n.p) : "–")))) : null, h("div.c-state.on", "누적 " + rank.score + "점 · " + rank.rank + "위")),
         m.id === "values" && me.rank ? box(h("h3", "대장의 진짜 순위"), h("div.c-cmp", ...me.rank.map((x, i) => { const g = me.answer ? me.answer.v[i] : null; return h("div" + (g === x ? ".ok" : ""), h("i", i + 1 + "위"), h("b", pub.data.items[x]), h("span", g === x ? "✓ 맞힘" : g == null ? "–" : "우리: " + pub.data.items[g])); }))) : null];
     },
     RESULTS: (p, pub, me) => [box(face(me.sign, ".big"), h("div.c-title", me.name + " 대장의 기록"), (me.mine || []).length ? h("div.c-plan", ...me.mine.map((x) => h("div.good", h("i", "★"), h("b", E.mission(x.mission).icon + " " + E.mission(x.mission).name), h("span"), h("span", signed(x.total) + "점")))) : h("p.c-sub", "이번에는 응원 대장이었어요!")), h("p.c-sub.center", "앞쪽 화면에서 시상을 봐 주세요!")],
@@ -302,12 +308,12 @@
         if (!full(x)) return p.ctx.toast(m.id === "excuse" ? "두 단어를 모두 넣어 한 문장으로 적어 주세요" : m.id === "hundred" ? "0~" + pub.data.n + " 사이 숫자를 적어 주세요" : "답을 골라 주세요");
         act(p, pub, "answer", { p_data: { v: x }, p_alt: !!alt }, () => { delete p.form[slot]; });
       } }, p.busy ? "보내는 중…" : done ? "✓ 제출 완료" : saved ? "바꿔서 다시 제출" : "제출하기"),
-      saved ? h("p.c-sub", "제출한 답: " + E.answerText(m.id, saved, contentOf(pub)) + "\n마감 전까지 바꿀 수 있어요.") : null);
+      saved ? h("p.c-sub", ((pub.auto || []).includes(me.team_no) ? "🎲 회의 때 답을 내지 않아 무작위로 골랐어요.\n" : "") + "제출한 답: " + E.answerText(m.id, saved, contentOf(pub)) + "\n마감 전까지 바꿀 수 있어요.") : null);
   }
   // 화면에 받은 문제로 답을 글로 바꿉니다
   const contentOf = (pub) => ({ values: pub.data, island: pub.data, case: { pick: Math.max(0, E.CASES.findIndex((c) => c.title === pub.data.title)) } });
-  const waitBox = (p, pub, me, m, note) => box(...[].concat(question(pub, m) || []), m.id === "island" ? h("div.c-tags", ...pub.data.items.map((x) => h("span", x))) : null, h("div.c-state" + (me.sent ? ".on" : ""), me.sent ? "● 제출 완료" + (me.answer ? ": " + E.answerText(m.id, me.answer, contentOf(pub)) : "") : "○ 아직 제출하지 않았어요"), h("p.c-sub", note));
-  const over = (me, pub, m) => say("시간이 다 됐어요", me.answer ? "우리 조 답: " + E.answerText(m.id, me.answer, contentOf(pub)) : me.sent ? "우리 조 답을 냈어요." : "제출한 답이 없어요.");
+  const waitBox = (p, pub, me, m, note) => box(...[].concat(question(pub, m) || []), m.id === "island" ? h("div.c-tags", ...pub.data.items.map((x) => h("span", x))) : null, h("div.c-state" + (me.sent ? ".on" : ""), me.sent ? "● 제출 완료" + (me.answer ? ": " + E.answerText(m.id, me.answer, contentOf(pub)) : "") : "○ 아직 제출하지 않았어요"), h("p.c-sub", note + (pub.autoOn && !me.sent ? "\n시간 안에 내지 않으면 무작위로 정해져요." : "")));
+  const over = (me, pub, m) => say("시간이 다 됐어요", (pub.auto || []).includes(me.team_no) ? "답을 내지 않아서 무작위로 골랐어요. 🎲" + (me.answer ? "\n" + E.answerText(m.id, me.answer, contentOf(pub)) : "") : me.answer ? "우리 조 답: " + E.answerText(m.id, me.answer, contentOf(pub)) : me.sent ? "우리 조 답을 냈어요." : pub.autoOn ? "답을 내지 않아서\n무작위로 골라 드려요. 🎲" : "제출한 답이 없어요.");
 
   const PLAY = {
     basic(p, pub, me, is, m) {
@@ -387,11 +393,12 @@
         const sent = Date.now();
         try { const b = await ctx.rpc("wc_starcrew_board"); if (!mine.alive) return; sync(b.now, sent); mine.board = b; paint(mine); } catch (e) { /* 다음에 다시 */ }
       };
+      mine.room = WS.rooms(load);
       load();
       mine.timers.push(setInterval(load, 2000), setInterval(() => beat(mine), 200));
     },
     update() { paint(V); },
-    unmount() { V.alive = false; V.timers.forEach(clearInterval); clearTimeout(V.later); (V.fx || []).forEach(clearTimeout); V.sound.close(); theme(false); },
+    unmount() { V.alive = false; V.room.set([]); V.timers.forEach(clearInterval); clearTimeout(V.later); (V.fx || []).forEach(clearTimeout); V.sound.close(); theme(false); },
   };
   function beat(v) {
     const pub = pubOf(v.ctx), t = v.body.querySelector("[data-timer]");
@@ -404,6 +411,7 @@
   // 장면은 바뀔 때만 새로 그리고(연출이 처음부터 다시 돌지 않게), 숫자는 그때그때 고칩니다.
   function paint(v) {
     const pub = pubOf(v.ctx);
+    if (v.room) v.room.set(pub ? pub.teams.map((t) => "t" + t.no) : []);
     v.sound.on = !!pub && pub.sound;
     const sig = pub ? JSON.stringify([pub.run, pub.phase, pub.round, pub.plan, pub.data, pub.at, pub.show, pub.award, pub.teams, pub.phase === "RESULTS" ? pub.awards : 0]) : "none";
     if (sig !== v.sig) {
@@ -555,7 +563,7 @@
       const plan = E.revealPlan(pub.results), rows = {};
       const table = h("div.cs-table" + (pub.results.length > 7 ? ".two" : ""), ...pub.results.map((r) => {
         const sk = h("span.s3"), p = h("b.p.s2"), el = h("div.cs-line" + (r.dec > 0 ? ".ok" : ""), face(r.sign), h("span.n", nameOf(pub, r.no)),
-          h("span.a", h("b.s1" + (r.text.length > 13 ? ".long" : ""), r.text), h("small", h("span.s2", "문제 " + r.dec), sk)), p);
+          h("span.a", h("b.s1" + (r.text.length > 13 ? ".long" : ""), (r.auto ? "🎲 " : "") + r.text), h("small", h("span.s2", "문제 " + r.dec), sk)), p);
         rows[r.no] = { r, el, sk, p, skill: null };
         return el;
       }));

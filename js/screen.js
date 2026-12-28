@@ -73,7 +73,7 @@
     if (WS.demo && WS.params.get("reveal")) first.teamvote_reveal = (await window.WSDemo.api("teamvote_reveal", { mode: WS.params.get("reveal") })).session.teamvote_reveal;
     follow(first);
     subscribe(first.id, follow, pull);
-    setInterval(count, 5000);
+    setInterval(count, 2000);
     setInterval(pull, 20000);
   }
   start();

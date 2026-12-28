@@ -83,6 +83,7 @@ window.WSAdminRoster = (function () {
 
   // ── 출석 한눈에 보기 ─────────────────────────────────────────────
   function drawBoard(boxes) {
+    if (editing(ui.board)) return;
     const count = {};
     ctx.roster.participants.forEach((p) => { count[p.name] = (count[p.name] || 0) + 1; });
     const cells = boxes.filter((b) => !b.staff && b.members.length).map((b) => {
@@ -243,7 +244,7 @@ window.WSAdminRoster = (function () {
               if (await ctx.ask("출석을 모두 초기화할까요?\n모든 참여자가 로그아웃되어 첫 화면으로 돌아갑니다. 명단 · 조 · 지각 예정 · 투표는 그대로 둡니다.", "초기화")
                 && await ctx.api("attendance_reset", {}, b)) ctx.toast("출석을 초기화했어요");
             } }, "출석 초기화")),
-            h("div.sub", "참석한 사람이 위, 아직 오지 않은 사람이 아래에 나옵니다. 늦는다고 연락 온 사람은 '지각 예정'에 체크하고 몇 분 늦는지 적어 주세요. 시간을 모르면 비워 둬도 되고, 도착해서 출석하면 초록으로 바뀝니다. 15초마다 새로 읽습니다."),
+            h("div.sub", "참석한 사람이 위, 아직 오지 않은 사람이 아래에 나옵니다. 늦는다고 연락 온 사람은 '지각 예정'에 체크하고 몇 분 늦는지 적어 주세요. 시간을 모르면 비워 둬도 되고, 도착해서 출석하면 초록으로 바뀝니다. 몇 초 안에 저절로 바뀝니다."),
             (ui.list = h("div", { id: "roster-list" })))));
       [ui.teams, ui.list].forEach((x) => x.addEventListener("focusout", drop));
     },

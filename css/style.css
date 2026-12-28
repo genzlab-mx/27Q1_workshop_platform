@@ -14,9 +14,9 @@
   --font: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo",
     "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
 }
-/* 밝은 글자(어두운 배경)일 때는 카드를 더 불투명하게 해서 카드 안의 글자가 잘 보이게 합니다 */
+/* 밝은 글자(어두운 배경)일 때는 카드를 연회색으로 해서 눈부심을 줄입니다 */
 [data-tone] { --on-bg: var(--main); --glass: rgba(255, 255, 255, 0.64); --logo: var(--logo-dark); --soft: rgba(255, 255, 255, 0.5); }
-[data-tone="light"] { --on-bg: #FFFFFF; --glass: rgba(255, 255, 255, 0.92); --logo: brightness(0) invert(1); --soft: rgba(255, 255, 255, 0.9); }
+[data-tone="light"] { --on-bg: #ECECEF; --glass: rgba(216, 216, 221, 0.95); --glass-border: rgba(255, 255, 255, 0.18); --logo: brightness(0) invert(0.92); --soft: rgba(216, 216, 221, 0.92); }
 
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
@@ -149,7 +149,7 @@ button:disabled { cursor: default; }
 
 /* ── 화면 안 확인창 ── */
 .dlg { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgb(var(--main-rgb) / 0.45); }
-.dlg-box { width: min(420px, 100%); padding: 24px; border-radius: 24px; background: #fff; color: var(--main); box-shadow: 0 20px 60px rgb(var(--main-rgb) / 0.35); display: flex; flex-direction: column; gap: 16px; }
+.dlg-box { width: min(420px, 100%); padding: 24px; border-radius: 24px; background: #E9E9EC; color: var(--main); box-shadow: 0 20px 60px rgb(var(--main-rgb) / 0.35); display: flex; flex-direction: column; gap: 16px; }
 .dlg-text { font-size: 16px; line-height: 1.55; font-weight: 600; white-space: pre-line; overflow-wrap: anywhere; }
 .dlg-row { display: flex; gap: 10px; justify-content: flex-end; }
 .dlg-row button { height: 44px; padding: 0 20px; border: none; border-radius: 22px; font-size: 15px; font-weight: 700; color: var(--main); }
