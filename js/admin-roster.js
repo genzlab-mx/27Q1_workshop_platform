@@ -7,7 +7,22 @@ window.WSAdminRoster = (function () {
 
   const byAttendance = (a, b) => (a.joined_at ? 0 : 1) - (b.joined_at ? 0 : 1) || a.name.localeCompare(b.name, "ko");
   // 안에서 무언가 적거나 고르는 중이면 다시 그리지 않습니다. 다 적고 나가면 그때 그립니다.
-  const editing = (el) => el.contains(document.activeElement) && /^(INPUT|SELECT)$/.test(document.activeElement.tagName);
+  // 누르고 있는 동안에도 기다립니다. 칸에서 나오며 다시 그리면 막 누른 버튼이 사라져 눌리지 않습니다.
+  let pressing = 0, skipped = false; // 누른 시각. 떼는 신호가 오지 않는 경우(고르기 창)가 있어 1초까지만 기다립니다
+  const editing = (el) => {
+    const held = Date.now() - pressing < 1000;
+    if (held) skipped = true;
+    return held || (el.contains(document.activeElement) && /^(INPUT|SELECT)$/.test(document.activeElement.tagName));
+  };
+  addEventListener("pointerdown", () => { pressing = Date.now(); }, true);
+  const release = () => { pressing = 0; if (skipped) setTimeout(() => { skipped = false; if (ctx) draw(); }, 0); };
+  addEventListener("pointerup", release, true);
+  addEventListener("pointercancel", release, true);
+  addEventListener("change", (e) => { if (e.target.tagName === "SELECT") release(); }, true);
+
+  // ── 출석 상태 ── 참석(초록) · 지각 예정(노랑) · 미참석(빨강)
+  const stateOf = (p) => (p.joined_at ? "in" : ctx.isLate(p) ? "late" : "out");
+  const stateText = (p) => (p.joined_at ? "참석" : ctx.isLate(p) ? (p.late_min ? p.late_min + "분 " : "") + "지각 예정" : "미참석");
 
   // ── 명단 읽기: "Knox ID, 이름, 조" (쉼표 또는 엑셀에서 복사한 탭) ─────────────
   // 네 번째 칸은 게임 모듈이 onRoster 로 가져다 씁니다. 예: 별자리
@@ -51,7 +66,7 @@ window.WSAdminRoster = (function () {
     if (!rows.length) return ctx.toast("올릴 사람이 없어요. 'Knox ID, 이름, 조 번호' 형식인지 확인해 주세요");
     const replace = ui.replace.checked;
     const ask = [bad.length && "읽지 못한 " + bad.length + "줄은 빠집니다.",
-      replace && "기존 명단을 모두 지웁니다. 출석, 석식 투표, 우수팀 투표도 함께 지워집니다."].filter(Boolean);
+      replace && "기존 명단을 모두 지웁니다. 출석, 지각 예정, 석식 투표, 우수팀 투표도 함께 지워집니다."].filter(Boolean);
     if (ask.length && !(await ctx.ask(ask.join("\n") + "\n" + rows.length + "명을 올릴까요?", "올리기"))) return;
     const out = await ctx.api("roster_import", { rows, replace }, button);
     if (!out) return;
@@ -69,10 +84,10 @@ window.WSAdminRoster = (function () {
       const here = b.members.filter((p) => p.joined_at).length;
       return h("div.board-team" + (here === b.members.length ? ".full" : ""),
         h("div.board-head", h("b", b.title), b.cc ? h("em.board-cc", { title: "담당 CC" }, b.cc) : null, h("span", here + "/" + b.members.length)),
-        h("div.board-names", ...b.members.map((p) => h("button.who." + (p.joined_at ? "in" : "out"), {
-          type: "button", title: p.knox_id + " · " + (p.joined_at ? "참석" : "미참석") + " (누르면 Knox ID 복사)",
+        h("div.board-names", ...b.members.map((p) => h("button.who." + stateOf(p), {
+          type: "button", title: p.knox_id + " · " + stateText(p) + " (누르면 Knox ID 복사)",
           onclick: () => ctx.copy(p.knox_id, p.name + " 님의 Knox ID를 복사했어요 · " + p.knox_id),
-        }, p.name, count[p.name] > 1 ? h("small", p.knox_id) : null))));
+        }, p.name, ctx.isLate(p) ? h("small", p.late_min ? p.late_min + "분 지각" : "지각 예정") : null, count[p.name] > 1 ? h("small", p.knox_id) : null))));
     });
     ui.board.replaceChildren(...(cells.length ? cells : [h("div.empty", "아직 명단이 없어요.")]));
   }
@@ -98,14 +113,48 @@ window.WSAdminRoster = (function () {
   }
 
   // ── 참가자 ──────────────────────────────────────────────────────
+  // 지각 예정: null 해제, 0 몇 분인지 모름, 1~999 분. 화면에 먼저 반영하고 저장합니다.
+  async function saveLate(p, late_min) {
+    const now = () => ctx.roster.participants.find((x) => x.knox_id === p.knox_id) || p;
+    const before = p.late_min;
+    now().late_min = late_min;
+    draw();
+    if (await ctx.api("participant_update", { knox_id: p.knox_id, late_min })) return true;
+    now().late_min = before;
+    draw();
+    return false;
+  }
+  function lateLine(p) {
+    const late = ctx.isLate(p);
+    const minutes = late && h("input.sel.late-min", { value: p.late_min ? String(p.late_min) : "", inputMode: "numeric", maxLength: 3, placeholder: "몇", autocomplete: "off",
+      "aria-label": p.name + "의 지각 예정 시간(분)",
+      oninput: (e) => { e.target.value = e.target.value.replace(/\D/g, ""); },
+      onkeydown: (e) => { if (e.key === "Enter" && !e.isComposing) e.target.blur(); },
+      onchange: async (e) => {
+        const n = Number(e.target.value) || 0;
+        if (await saveLate(p, n)) ctx.toast(p.name + " 님을 " + (n ? n + "분 " : "") + "지각 예정으로 저장했어요");
+      } });
+    if (minutes) minutes.dataset.knox = p.knox_id;
+    return h("div.late-line",
+      h("label.check", h("input", { type: "checkbox", checked: late, "aria-label": p.name + " 지각 예정", onchange: (e) => {
+        const on = e.target.checked;
+        e.target.blur();
+        saveLate(p, on ? 0 : null);
+        // 체크하면 바로 몇 분인지 적을 수 있게
+        const next = on && [...ui.list.querySelectorAll(".late-min")].find((x) => x.dataset.knox === p.knox_id);
+        if (next) next.focus();
+      } }), "지각 예정"),
+      minutes && h("label.late-num", minutes, "분"));
+  }
   function personRow(p, staff) {
     const select = h("select.sel", { "aria-label": p.name + "의 조", onchange: () => {
       select.blur();
       ctx.api("participant_update", { knox_id: p.knox_id, team_no: select.value === "" ? null : Number(select.value) }, select);
     } }, h("option", { value: "" }, "미배정"), ...ctx.roster.teams.map((t) => h("option", { value: String(t.team_no) }, t.name)));
     select.value = p.team_no == null ? "" : String(p.team_no);
-    return h("div.tr.roster." + (staff ? "staff" : p.joined_at ? "in" : "out"),
-      h("span.w", p.name), h("span.k", p.knox_id), h("span.att", staff ? "운영진" : p.joined_at ? "참석" : "미참석"), select,
+    return h("div.tr.roster." + (staff ? "staff" : stateOf(p)),
+      h("span.w", p.name), h("span.k", p.knox_id), h("span.att", staff ? "운영진" : p.joined_at ? "참석" : ctx.isLate(p) ? "지각 예정" : "미참석"),
+      staff || p.joined_at ? null : lateLine(p), select,
       h("button.btn.ghost", { type: "button", onclick: async (e) => {
         const b = e.currentTarget;
         if (await ctx.ask(p.name + " (" + p.knox_id + ") 님을 명단에서 지울까요?\n이 사람의 투표도 함께 지워집니다.", "지우기")) ctx.api("participant_delete", { knox_id: p.knox_id }, b);
@@ -132,10 +181,10 @@ window.WSAdminRoster = (function () {
   function drawList(boxes) {
     if (editing(ui.list)) return;
     ui.list.replaceChildren(...boxes.map((b, i) => {
-      const here = b.members.filter((p) => p.joined_at).length;
+      const here = b.members.filter((p) => p.joined_at).length, late = b.members.filter(ctx.isLate).length;
       return h("div.teambox." + (b.no == null ? "none" : "c" + (i % 5)),
         h("div.teambox-head", h("b", b.title),
-          h("span", b.members.length + "명 · " + (b.staff ? "출석 집계에서 제외" : "참석 " + here + " · 미참석 " + (b.members.length - here))),
+          h("span", b.members.length + "명 · " + (b.staff ? "출석 집계에서 제외" : "참석 " + here + (late ? " · 지각 예정 " + late : "") + " · 미참석 " + (b.members.length - here - late))),
           b.no == null ? null : h("button.team-del", { type: "button", onclick: async (e) => {
             const btn = e.currentTarget;
             if (await ctx.ask(b.title + "를 삭제할까요?\n" + (b.members.length ? "조원 " + b.members.length + "명은 명단에 남고 '미배정'으로 옮겨집니다.\n" : "")
@@ -153,7 +202,7 @@ window.WSAdminRoster = (function () {
     if (participants.some((p) => p.team_no == null)) boxes.push({ no: null, title: "미배정" });
     boxes.forEach((b) => { b.members = participants.filter((p) => p.team_no === b.no).sort(byAttendance); });
     const a = ctx.attendance();
-    ui.boardNote.textContent = "전체 " + a.total + "명 중 참석 " + a.joined + "명 · 미참석 " + a.absent + "명" + (a.staffCount ? " (운영진 " + a.staffCount + "명 제외)" : "");
+    ui.boardNote.textContent = "전체 " + a.total + "명 중 참석 " + a.joined + "명 · 지각 예정 " + a.late + "명 · 미참석 " + a.absent + "명" + (a.staffCount ? " (운영진 " + a.staffCount + "명 제외)" : "");
     drawBoard(boxes);
     drawTeams();
     drawList(boxes);
@@ -171,26 +220,27 @@ window.WSAdminRoster = (function () {
       const drop = () => setTimeout(() => ctx && draw(), 0); // 입력칸에서 나오면 밀린 내용을 그립니다
       el.append(
         h("section.glass.wide", h("div.between", h("h2", "출석 한눈에 보기"), (ui.boardNote = h("div.sub"))),
-          h("div.sub", "초록은 참석, 빨강은 미참석이고 조 이름 옆은 담당 CC입니다. 이름을 누르면 Knox ID가 복사됩니다."), (ui.board = h("div.board"))),
+          h("div.sub", "초록은 참석, 노랑은 지각 예정, 빨강은 미참석이고 조 이름 옆은 담당 CC입니다. 이름을 누르면 Knox ID가 복사됩니다."), (ui.board = h("div.board"))),
         h("div.cols",
           h("div.left",
             h("section.glass", h("h2", "명단 올리기"),
               h("div.sub", "한 줄에 한 명씩 ", h("b", "Knox ID, 이름, 조 번호"), " 순서로 적습니다. 엑셀에서 복사해 붙여 넣어도 됩니다. 조 번호를 비우면 미배정으로 들어갑니다. 네 번째 칸에 ", h("b", "별자리"), "(또는 8/1 같은 생일)를 적으면 게임에 바로 들어가요."),
               (ui.csv = h("textarea", { id: "csv", rows: 8, spellcheck: false, "aria-label": "명단", placeholder: "gildong.hong, 홍길동, 1, 사자자리\nyounghee.kim, 김영희, 1, 물병자리\nchulsoo.lee, 이철수, 2, 8/30" })), ui.csvErr,
-              h("label.check", (ui.replace = h("input", { type: "checkbox", id: "csv-replace" })), "기존 명단을 모두 지우고 새로 올리기 (출석과 투표도 함께 지워져요)"),
+              h("label.check", (ui.replace = h("input", { type: "checkbox", id: "csv-replace" })), "기존 명단을 모두 지우고 새로 올리기 (출석, 지각 예정, 투표도 함께 지워져요)"),
               h("div.between", h("label.btn.ghost", { htmlFor: "csv-file" }, "CSV 파일 열기"), file,
                 h("button.btn", { type: "button", onclick: (e) => importList(e.currentTarget) }, "명단 올리기"))),
             h("section.glass", h("h2", "조 설정"),
               h("div.sub", "칸에서 나오면 저장됩니다. 운영진 조는 출석 집계와 우수팀 후보에서 빠집니다. 이름에 Chief나 치프를 넣으면 자동으로 운영진 조가 됩니다."),
-              (ui.teams = h("div.teamrows", { onfocusout: drop })))),
+              (ui.teams = h("div.teamrows")))),
           h("section.glass.right", h("div.between", h("h2", "참가자"),
             h("button.btn.danger.small", { type: "button", onclick: async (e) => {
               const b = e.currentTarget;
-              if (await ctx.ask("출석을 모두 초기화할까요?\n모든 참여자가 로그아웃되어 첫 화면으로 돌아갑니다. 명단 · 조 · 투표는 그대로 둡니다.", "초기화")
+              if (await ctx.ask("출석을 모두 초기화할까요?\n모든 참여자가 로그아웃되어 첫 화면으로 돌아갑니다. 명단 · 조 · 지각 예정 · 투표는 그대로 둡니다.", "초기화")
                 && await ctx.api("attendance_reset", {}, b)) ctx.toast("출석을 초기화했어요");
             } }, "출석 초기화")),
-            h("div.sub", "참석한 사람이 위, 아직 오지 않은 사람이 아래에 나옵니다. 15초마다 새로 읽습니다."),
-            (ui.list = h("div", { id: "roster-list", onfocusout: drop })))));
+            h("div.sub", "참석한 사람이 위, 아직 오지 않은 사람이 아래에 나옵니다. 늦는다고 연락 온 사람은 '지각 예정'에 체크하고 몇 분 늦는지 적어 주세요. 시간을 모르면 비워 둬도 되고, 도착해서 출석하면 초록으로 바뀝니다. 15초마다 새로 읽습니다."),
+            (ui.list = h("div", { id: "roster-list" })))));
+      [ui.teams, ui.list].forEach((x) => x.addEventListener("focusout", drop));
     },
     update(c) { ctx = c; draw(); },
   };

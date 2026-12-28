@@ -34,8 +34,11 @@ create table if not exists public.participants (
   team_no          integer references public.teams (team_no) on delete set null,
   is_preregistered boolean not null default false,
   joined_at        timestamptz,
-  last_seen        timestamptz
+  last_seen        timestamptz,
+  late_min         integer check (late_min between 0 and 999)
 );
+-- 지각 예정: 비어 있으면 아님, 0 이면 몇 분인지 모름, 1~999 는 늦는 분. 출석하거나 출석을 초기화해도 남습니다.
+alter table public.participants add column if not exists late_min integer check (late_min between 0 and 999);
 create index if not exists participants_team_idx on public.participants (team_no);
 
 create table if not exists public.dinner_rsvp (

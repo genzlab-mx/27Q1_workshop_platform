@@ -69,19 +69,22 @@
     if (ok) toast(done);
     else askText("자동 복사가 막혀 있어요. 아래 글자를 복사해 주세요", text, 300);
   }
+  // 지각 예정으로 표시했고 아직 오지 않은 사람
+  const isLate = (p) => !p.joined_at && p.late_min != null;
   // 운영진 조를 뺀 출석 인원
   function attendance() {
     const staff = new Set(roster.teams.filter((t) => t.is_staff).map((t) => t.team_no));
     const people = roster.participants.filter((p) => !staff.has(p.team_no));
     const joined = people.filter((p) => p.joined_at).length;
-    return { staff, total: people.length, joined, absent: people.length - joined, staffCount: roster.participants.length - people.length };
+    const late = people.filter(isLate).length;
+    return { staff, total: people.length, joined, late, absent: people.length - joined - late, staffCount: roster.participants.length - people.length };
   }
 
   const ctx = {
     get session() { return session; },
     get roster() { return roster; },
     db: WS.db, rpc: WS.rpc, api, request: enqueue, toast, ask, askText, joinUrl: WS.joinUrl, qrSvg: WS.qrSvg,
-    teamName, copy, attendance, rerender: () => render(),
+    teamName, copy, attendance, isLate, rerender: () => render(),
   };
 
   // ── 탭 ─────────────────────────────────────────────────────────
@@ -99,7 +102,7 @@
       el.append(h("div.cols",
         h("section.glass.half", h("h2", "지금 진행할 프로그램"), h("div.sub", "누르는 즉시 모든 참여 화면과 발표 화면이 그 프로그램으로 넘어갑니다."), h("div.programs", ...this.buttons)),
         h("div.left",
-          h("section.glass", h("h2", "출석 현황"), h("div.stats.three", stat("total", "전체"), stat("joined", "참석", "#1F7A50"), stat("absent", "미참석", "#B93434")), (this.note = h("div.sub"))),
+          h("section.glass", h("h2", "출석 현황"), h("div.stats", stat("total", "전체"), stat("joined", "참석", "#1F7A50"), stat("late", "지각 예정", "#8A6100"), stat("absent", "미참석", "#B93434")), (this.note = h("div.sub"))),
           h("section.glass", h("label.h", { htmlFor: "notice-text" }, "공지"), this.notice,
             h("div.between", h("span.sub", "최대 120자"), h("button.btn", { type: "button", onclick: async (e) => {
               const text = this.notice.value;
@@ -112,7 +115,7 @@
       this.buttons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.program === session.program)));
       if (!noticeDirty && document.activeElement !== this.notice) this.notice.value = session.notice || "";
       const a = attendance();
-      ["total", "joined", "absent"].forEach((k) => { this[k].textContent = a[k] + "명"; });
+      ["total", "joined", "late", "absent"].forEach((k) => { this[k].textContent = a[k] + "명"; });
       this.note.textContent = (a.staffCount ? "운영진 " + a.staffCount + "명은 세지 않습니다 · " : "")
         + "명단에 없이 들어온 사람 " + roster.participants.filter((p) => !p.is_preregistered).length + "명 · 조 미배정 "
         + roster.participants.filter((p) => p.team_no == null).length + "명";

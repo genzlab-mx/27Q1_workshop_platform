@@ -194,13 +194,21 @@ const ACTIONS: Record<string, (c: Ctx) => Promise<Row>> = {
     return { imported: rows.length, ...(await rosterChanged(next)) };
   },
 
-  async participant_update({ db, body, rosterChanged }) {
+  async participant_update({ db, body, session, rosterChanged }) {
     const patch: Row = {};
     if ("team_no" in body) patch.team_no = body.team_no === null ? null : teamNoOf(body.team_no);
     if (typeof body.name === "string" && body.name.trim()) patch.name = body.name.trim().slice(0, 30);
-    if (!Object.keys(patch).length) throw new UserError("바꿀 내용이 없어요");
+    // 지각 예정: null 이면 해제, 0 이면 몇 분인지 모름
+    if ("late_min" in body) {
+      const n = body.late_min;
+      if (n !== null && !(Number.isInteger(n) && (n as number) >= 0 && (n as number) <= 999)) throw new UserError("지각 예정 시간은 0~999분으로 적어 주세요");
+      patch.late_min = n;
+    }
+    const keys = Object.keys(patch);
+    if (!keys.length) throw new UserError("바꿀 내용이 없어요");
     await must(db.from("participants").update(patch).eq("knox_id", knoxOf(body.knox_id)));
-    return rosterChanged();
+    // 지각 표시는 관리 화면에만 나오므로 휴대폰을 새로 읽게 하지 않습니다.
+    return rosterChanged(keys.join() === "late_min" ? session : undefined);
   },
 
   // knox_id 하나, 또는 knox_ids 여러 개

@@ -12,6 +12,7 @@ window.WSDemo = (function () {
     participants: names.map((name, i) => ({
       knox_id: "demo.user" + (i + 1), name, team_no: i === 11 ? null : i === 12 ? 13 : (i % 4) + 1,
       is_preregistered: i !== 11, joined_at: i % 5 === 3 ? null : "2027-01-08T00:00:00Z",
+      late_min: i === 3 ? 20 : i === 8 ? 0 : null,
       dinner: i === 0 || i % 5 === 3 ? null : i % 4 === 0 ? "no" : "yes",
       vote: i === 0 || i % 5 === 3 ? null : ((i + 1) % 4) + 1 === (i % 4) + 1 ? 1 : ((i * 2 + 1) % 4) + 1 === (i % 4) + 1 ? null : ((i * 2 + 1) % 4) + 1,
     })),
@@ -112,6 +113,8 @@ window.WSDemo = (function () {
     },
     participant_update(a) {
       const p = person(a.knox_id);
+      if ("late_min" in a) p.late_min = a.late_min;
+      if (!("team_no" in a)) return;
       p.team_no = a.team_no;
       if (p.vote === a.team_no) p.vote = null;
       changed();

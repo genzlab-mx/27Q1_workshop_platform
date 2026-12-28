@@ -10,6 +10,7 @@
   --muted: #5A6080;
   --in: #1F7A50;
   --out: #C73B3B;
+  --late: #F5C518;
   --glass-border: rgba(255, 255, 255, 0.7);
   --shadow: 0 8px 32px rgba(31, 37, 64, 0.06);
   --font: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo",
@@ -317,13 +318,23 @@ body.screen { overflow: hidden; }
 .admin .program:disabled { opacity: 0.5; }
 .admin .check { display: flex; align-items: flex-start; gap: 8px; font-size: 14px; line-height: 1.5; }
 .admin .check input { width: 18px; height: 18px; margin-top: 2px; }
-.admin .tr.roster { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) 60px 120px 68px; }
-/* 출석: 참석은 초록, 미참석은 빨강 */
+.admin .tr.roster { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) 68px 112px 68px; }
+/* 출석: 참석은 초록, 지각 예정은 노랑, 미참석은 빨강 */
 .admin .tr.roster.in { background: rgba(46, 158, 107, 0.14); }
 .admin .tr.roster.out { background: rgba(214, 69, 69, 0.10); }
 .admin .tr .att { justify-self: start; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; color: #fff; }
 .admin .tr.roster.in .att { background: var(--in); }
 .admin .tr.roster.out .att { background: var(--out); }
+.admin .tr.roster.late { background: rgba(245, 197, 24, 0.26); }
+.admin .tr.roster.late .att { background: var(--late); color: var(--navy); }
+/* 지각 예정 줄: 이름 아래에 두고, 조 고르기와 삭제는 두 줄에 걸칩니다 */
+.admin .late-line { grid-column: 1 / 4; grid-row: 2; display: flex; align-items: center; gap: 12px; min-height: 30px; }
+.admin .tr.roster:has(.late-line) { row-gap: 2px; }
+.admin .late-line ~ .sel, .admin .late-line ~ .btn { grid-row: 1 / 3; }
+.admin .late-line .check { align-items: center; font-weight: 600; cursor: pointer; }
+.admin .late-line .check input { margin: 0; }
+.admin .late-num { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; }
+.admin .late-num .late-min { width: 56px; height: 30px; padding: 0 8px; text-align: right; font-size: 16px; }
 .admin .tr.roster.staff .att { background: rgba(31, 37, 64, 0.45); }
 .admin .tr .k { font-size: 14px; overflow-wrap: anywhere; }
 .admin .sel {
@@ -378,6 +389,7 @@ body.screen { overflow: hidden; }
 .admin .who small { font-size: 10px; font-weight: 500; opacity: 0.92; }
 .admin .who.in { background: var(--in); }
 .admin .who.out { background: var(--out); }
+.admin .who.late { background: var(--late); color: var(--navy); }
 .admin .who:active { transform: scale(0.96); }
 .admin .roster-table { min-width: 460px; }
 
@@ -397,7 +409,11 @@ body.screen { overflow: hidden; }
   .admin .roster-table { min-width: 0; }
   .admin #roster-list { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .admin .tr.roster { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto; row-gap: 6px; padding: 8px 10px; }
-  .admin .tr.roster .sel { grid-column: 1 / 3; width: 100%; }
+  .admin .tr.roster > .sel { grid-column: 1 / 3; width: 100%; }
+  .admin .late-line { grid-column: 1 / -1; }
+  .admin .late-line .check { min-height: 44px; }
+  .admin .late-num .late-min { width: 64px; height: 44px; }
+  .admin .late-line ~ .sel, .admin .late-line ~ .btn { grid-row: 3; }
   .admin .tr.addrow { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .admin .tr.addrow .btn { grid-column: 1 / -1; }
   .admin .teambox-head { padding: 10px 12px; }
