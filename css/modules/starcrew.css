@@ -1,18 +1,18 @@
-/* 별자리 원정대 — 게임이 떠 있는 동안에만 휴대폰과 발표 화면이 진회색·골드로 바뀝니다(.starcrew-on).
+/* 별자리 원정대 — 게임이 떠 있는 동안에만 휴대폰과 발표 화면이 검정·골드로 바뀝니다(.starcrew-on).
    관리 탭은 플랫폼 디자인을 그대로 씁니다. */
 
 .starcrew-on {
-  --on-bg: #ECECEF; --glass: rgba(255, 255, 255, 0.07); --glass-border: rgba(255, 255, 255, 0.12); --logo: brightness(0) invert(1); --soft: rgba(255, 255, 255, 0.1);
+  --on-bg: #ECECEF; --glass: rgba(255, 255, 255, 0.06); --glass-border: rgba(255, 255, 255, 0.12); --logo: brightness(0) invert(1); --soft: rgba(255, 255, 255, 0.1);
   --gold: #D4AF37; --gold-text: #E8C766; --dim: rgba(255, 255, 255, 0.68);
 }
-.starcrew-on body, .starcrew-on .bg { background: #2B2B30; }
+.starcrew-on body, .starcrew-on .bg { background: #000; }
 .starcrew-on .bg i, .starcrew-on .bg::after { display: none; }
-.starcrew-on .bg { background: radial-gradient(circle at 50% 0%, #36342F 0%, #2B2B30 60%); }
+.starcrew-on .bg { background: radial-gradient(circle at 50% 0%, #1d1705 0%, #000 60%); }
 .starcrew-on .join .user { color: #ECECEF; }
 .starcrew-on .join .notice { background: rgba(255, 255, 255, 0.12); }
 .starcrew-on .toast { background: var(--gold); color: #000; }
 .starcrew-on .dlg { background: rgba(0, 0, 0, 0.7); }
-.starcrew-on .dlg-box { background: #37363A; color: #ECECEF; border: 1px solid rgba(212, 175, 55, 0.4); }
+.starcrew-on .dlg-box { background: #17140a; color: #ECECEF; border: 1px solid rgba(212, 175, 55, 0.4); }
 .starcrew-on .dlg-row button { color: #ECECEF; background: rgba(255, 255, 255, 0.14); min-height: 48px; }
 .starcrew-on .dlg-row .dlg-yes { background: var(--gold); color: #000; }
 
@@ -99,7 +99,7 @@
 .m-starcrew .c-order { display: flex; flex-direction: column; gap: 8px; width: 100%; }
 .m-starcrew .c-order button { min-height: 54px; padding: 6px 16px; border-radius: 18px; border: 2px solid rgba(255, 255, 255, 0.2); background: rgba(255, 255, 255, 0.05); color: #ECECEF; display: flex; align-items: center; gap: 14px; font-size: 18px; }
 .m-starcrew .c-order i { width: 36px; font-style: normal; font-weight: 800; }
-.m-starcrew .cc textarea { width: 100%; padding: 14px 16px; border-radius: 18px; border: 2px solid rgba(255, 255, 255, 0.24); background: rgba(0, 0, 0, 0.22); color: #ECECEF; font: inherit; font-size: 18px; line-height: 1.5; resize: none; }
+.m-starcrew .cc textarea { width: 100%; padding: 14px 16px; border-radius: 18px; border: 2px solid rgba(255, 255, 255, 0.24); background: rgba(0, 0, 0, 0.4); color: #ECECEF; font: inherit; font-size: 18px; line-height: 1.5; resize: none; }
 .m-starcrew .c-words { width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .m-starcrew .c-words b { padding: 6px 14px; border-radius: 16px; border: 1.5px dashed rgba(255, 255, 255, 0.4); font-size: 15px; }
 .m-starcrew .c-words .on { border: 1.5px solid var(--gold); color: var(--gold-text); }
@@ -115,7 +115,7 @@
 .m-starcrew .c-memo { display: flex; flex-direction: column; gap: 6px; }
 .m-starcrew .c-memo > div { display: grid; grid-template-columns: minmax(0, 0.9fr) 1fr 1fr; align-items: center; gap: 6px; font-size: 14px; }
 .m-starcrew .c-memo span { font-size: 13px; color: var(--dim); }
-.m-starcrew .c-memo select { width: 100%; height: 48px; padding: 0 6px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.24); background: #3A3A40; color: #ECECEF; font-size: 16px; }
+.m-starcrew .c-memo select { width: 100%; height: 48px; padding: 0 6px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.24); background: #1b1b1b; color: #ECECEF; font-size: 16px; }
 .m-starcrew .c-lines { display: flex; flex-direction: column; gap: 10px; width: 100%; }
 .m-starcrew .c-lines button { min-height: 72px; padding: 14px 16px; border-radius: 20px; border: 2px solid rgba(255, 255, 255, 0.2); background: rgba(255, 255, 255, 0.05); color: #ECECEF; font-size: 17px; font-weight: 600; line-height: 1.45; text-align: left; word-break: keep-all; overflow-wrap: anywhere; }
 .m-starcrew .c-lines button[aria-pressed="true"] { border-color: var(--gold); background: rgba(212, 175, 55, 0.24); }
@@ -307,9 +307,9 @@
 .starcrew-on .topline .user { order: 2; margin-left: 0; }
 #user[hidden] ~ .ci-btn { display: none; }
 .ci-open { overflow: hidden; }
-.ci { position: fixed; inset: 0; z-index: 90; overflow-y: auto; overscroll-behavior: contain; background: #2B2B30; }
+.ci { position: fixed; inset: 0; z-index: 90; overflow-y: auto; overscroll-behavior: contain; background: #0b0903; }
 .ci-in { max-width: 520px; margin: 0 auto; padding: 0 16px calc(28px + env(safe-area-inset-bottom)); }
-.ci-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 10px; padding: calc(12px + env(safe-area-inset-top)) 0 10px; background: #2B2B30; }
+.ci-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 10px; padding: calc(12px + env(safe-area-inset-top)) 0 10px; background: #0b0903; }
 .ci-head h2 { margin: 0 auto 0 0; font-size: 22px; font-weight: 800; letter-spacing: -0.03em; }
 .ci-time { font-size: 20px; font-variant-numeric: tabular-nums; color: var(--gold-text); }
 .ci-x { width: 48px; height: 48px; border: none; border-radius: 50%; background: rgba(255, 255, 255, 0.12); color: #ECECEF; font-size: 18px; }
@@ -330,7 +330,7 @@
 /* 결과 발표의 특기 연출 */
 .m-starcrew .cs-head { display: grid; width: 100%; place-items: center; }
 .m-starcrew .cs-head > * { grid-area: 1 / 1; }
-.m-starcrew .cs-say { max-width: 100%; display: flex; align-items: center; gap: 22px; padding: 10px 40px 10px 18px; border-radius: 60px; border: 2px solid var(--gold); background: #3A3527; font-size: 28px; text-align: left; opacity: 0; transition: opacity 0.25s; white-space: nowrap; }
+.m-starcrew .cs-say { max-width: 100%; display: flex; align-items: center; gap: 22px; padding: 10px 40px 10px 18px; border-radius: 60px; border: 2px solid var(--gold); background: #1a1505; font-size: 28px; text-align: left; opacity: 0; transition: opacity 0.25s; white-space: nowrap; }
 .m-starcrew .cs-say .cf { width: 84px; height: 84px; }
 .m-starcrew .cs-say > div { display: flex; flex-direction: column; }
 .m-starcrew .cs-say span { color: rgba(255, 255, 255, 0.75); font-size: 24px; }

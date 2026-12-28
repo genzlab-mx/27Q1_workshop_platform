@@ -13,7 +13,7 @@ window.WS_DEFAULTS = {
     image: "assets/background.jpg",      // 관리 화면에서 "이미지"를 고르면 나오는 배경
     imagePortrait: null,                 // 휴대폰에서만 쓸 이미지
     portraitFit: "rotate",               // cover(자르기) | rotate(90도 돌리기)
-    color: "#2B2B30",                    // 눈이 편한 진회색. 별자리 원정대와 같은 배경
+    color: "#2B2B30",                    // 눈이 편한 진회색.
     color2: "#3A3A40",
     text: "auto",                        // auto | dark | light
     tone: "light",                       // 실제 글자색
