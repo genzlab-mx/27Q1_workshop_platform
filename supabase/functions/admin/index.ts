@@ -453,7 +453,8 @@ Deno.serve(async (req) => {
   // 별자리의 지금 특기 {fx, name, v, text, aim, info}
   function skillOf(skills, sign) {
     const mine = (skills || SKILLS)[sign], k = FX[mine.fx] ? mine : SKILLS[sign], f = FX[k.fx]; // 없어진 효과가 저장돼 있으면 처음 특기로
-    return { fx: k.fx, name: k.name, v: k.v, text: f.own ? k.text : f.text(k.v), aim: !!f.aim, info: !!f.info, own: !!f.own };
+    const v = f.v ? k.v || f.v : null;
+    return { fx: k.fx, name: k.name, v, text: f.own ? k.text : f.text(v), aim: !!f.aim, info: !!f.info, own: !!f.own };
   }
 
   const MISSIONS = [

@@ -86,6 +86,7 @@ test("저절로 적용되는 특기", () => {
   const baton = { last: { 1: { dec: 10, fx: "baton", v: 15 } } };
   assert.equal(one("plus", 10, [3, 5], baton).skill, 25); assert.equal(one("plus", 10, [5, 3], baton).skill, 0);
   assert.equal(E.skillOf([{ fx: "없어진 효과" }], 0).fx, "duel");
+  assert.match(E.skillOf([{ fx: "baton", name: "큰 그림", v: null }], 0).text, /\+15/); // 점수 없이 저장된 예전 특기
   assert.equal(one("alt", null, [5, 4], { alts: { 1: { v: 3 } } }).dec, 30); assert.equal(one("plus", 10, [5, 4], { alts: { 1: { v: 3 } } }).dec, 0);
 });
 test("특기 고치기: 확인하고, 다음 라운드부터 적용하고, 다시 시작해도 남는다", () => {
