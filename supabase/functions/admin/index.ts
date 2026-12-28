@@ -683,7 +683,7 @@ Deno.serve(async (req) => {
   // 결과 발표의 시간표(ms). 답 900 → 문제 점수 2800 → 특기 하나에 each 씩 → end 에 순위
   function revealPlan(results) {
     const acts = results.flatMap((r) => (r.acts || []).map((a) => ({ ...a, no: r.no }))).sort((a, b) => a.i - b.i);
-    const each = acts.length ? Math.max(2200, Math.min(3900, Math.round(27000 / acts.length))) : 0, begin = 4600;
+    const each = acts.length ? Math.max(2000, Math.min(3000, Math.round(24000 / acts.length))) : 0, begin = 4600;
     return { acts, each, begin, end: begin + acts.length * each };
   }
 
