@@ -47,7 +47,7 @@ test("협상: 짝과 마지막 세 조", () => {
   assert.deepEqual(score("nego", ["share", "share", "steal", "share"]), [30, 30, 50, 0]);
   assert.deepEqual(score("nego", ["steal", "steal", "steal", "share", "share"]), [0, 0, 50, 0, 0]);
 });
-// fx: 조마다의 특기 {조: [효과, 점수]}, dec: 조마다의 문제 점수(동굴 층 또는 용암 다리로 만듦)
+// fx: 조마다의 능력 {조: [효과, 점수]}, dec: 조마다의 문제 점수(동굴 층 또는 용암 다리로 만듦)
 const fight = (fx, list, { aims = {}, last = {}, alts = {}, id = "cave", turn = 0 } = {}) => {
   const skills = E.SKILLS.map((s) => ({ ...s })), caps = {};
   nos(list.length).forEach((no) => { const [f, v] = fx[no] || ["custom", null]; skills[no] = { fx: f, name: "시험", v: v || null, text: "" }; caps[no] = { pid: "p" + no, sign: no }; });
@@ -87,7 +87,7 @@ test("리허설은 실제 명단으로, 입장하지 않은 사람도 모두 참
   until(G, "RESULTS");
   assert.equal(E.rehearse({ ...L, people: [] }, null).people.length, 100);
 });
-test("입장 → 자기소개 → 특기 설명 → 작전 짜기, 거꾸로도 된다", () => {
+test("입장 → 자기소개 → 능력 설명 → 작전 짜기, 거꾸로도 된다", () => {
   const G = game();
   go(G, "settings", { settings: { ...G.state.settings, intro: 90 } });
   go(G, "next"); assert.equal(G.state.phase, "INTRO"); assert.equal(E.publicState(G).ends, 91000);
@@ -100,7 +100,7 @@ test("입장 → 자기소개 → 특기 설명 → 작전 짜기, 거꾸로도 
   E.SIGNS.forEach((_, i) => assert.ok(E.skillOf(null, i).gain));
 });
 const S = (r) => r.map((x) => x.skill);
-test("지목하는 특기", () => {
+test("지목하는 능력", () => {
   const D = [3, 1, 5, 0]; // 문제 점수 30, 10, 0(가장 깊음), 미제출 0
   const at = (f, v, to, more = {}) => S(fight({ 1: [f, v], ...more }, D, { aims: { 1: to } }));
   assert.deepEqual(at("duel", 10, 2), [10, -10, 0, 0]);
@@ -123,7 +123,7 @@ test("철벽은 해로운 지목만 막고, 여러 조가 노려도 가진 점�
   assert.equal(fight({ 1: ["swap"], 2: ["steal", 30] }, [4, 1, 5], { aims: { 1: 3, 2: 1 } })[0].total, 0); // 맞바꾸고 빼앗겨도 0점까지
   assert.equal(r[3].skill, -30); assert.equal(r[3].total, 0);
 });
-test("앞의 특기로 바뀐 점수가 다음 특기로 이어진다", () => {
+test("앞의 능력으로 바뀐 점수가 다음 능력으로 이어진다", () => {
   const D = [4, 3, 1, 5]; // 40, 30, 10, 0
   assert.deepEqual(S(fight({ 3: ["steal", 10], 4: ["swap"] }, D, { aims: { 3: 1, 4: 1 } })), [-40, 0, 10, 30]); // 40 → 30 으로 준 점수를 맞바꾼다
   assert.deepEqual(S(fight({ 1: ["swap"], 4: ["swap"] }, D, { aims: { 1: 4, 4: 1 } })), [0, 0, 0, 0]); // 서로 맞바꾸면 제자리
@@ -132,7 +132,7 @@ test("앞의 특기로 바뀐 점수가 다음 특기로 이어진다", () => {
   assert.deepEqual(S(fight({ 1: ["steal", 30], 2: ["steal", 30] }, D, { aims: { 1: 3, 2: 3 } })), [10, 0, -10, 0]); // 먼저 가져간 조만
   assert.deepEqual(S(fight({ 2: ["plus", 20], 1: ["duel", 10] }, D, { aims: { 1: 2 } })), [-10, 30, 0, 0]); // 오른 점수로 결투
 });
-test("저절로 적용되는 특기", () => {
+test("저절로 적용되는 능력", () => {
   const one = (f, v, list, o) => fight({ 1: [f, v] }, list, o)[0];
   assert.equal(one("top", 15, [3, 1, 5]).skill, 15); assert.equal(one("top", 15, [1, 3, 5]).skill, 0);
   assert.equal(one("comfort", 20, [3, 5], { last: { 1: { dec: 0 } } }).skill, 20); assert.equal(one("comfort", 20, [3, 5], { last: { 1: { dec: 10 } } }).skill, 0);
@@ -142,10 +142,10 @@ test("저절로 적용되는 특기", () => {
   const baton = { last: { 1: { dec: 10, fx: "baton", v: 15 } } };
   assert.equal(one("plus", 10, [3, 5], baton).skill, 25); assert.equal(one("plus", 10, [5, 3], baton).skill, 0);
   assert.equal(E.skillOf([{ fx: "없어진 효과" }], 0).fx, "duel");
-  assert.match(E.skillOf([{ fx: "baton", name: "큰 그림", v: null }], 0).text, /\+15/); // 점수 없이 저장된 예전 특기
+  assert.match(E.skillOf([{ fx: "baton", name: "큰 그림", v: null }], 0).text, /\+15/); // 점수 없이 저장된 예전 능력
   assert.equal(one("alt", null, [5, 4], { alts: { 1: { v: 3 } } }).dec, 30); assert.equal(one("plus", 10, [5, 4], { alts: { 1: { v: 3 } } }).dec, 0);
 });
-test("특기 고치기: 확인하고, 다음 라운드부터 적용하고, 다시 시작해도 남는다", () => {
+test("능력 고치기: 확인하고, 다음 라운드부터 적용하고, 다시 시작해도 남는다", () => {
   const G = game([8, 8, 8]), list = E.SKILLS.map((s) => ({ ...s })); list[0] = { fx: "steal", name: "낚아채기", v: 25, text: null };
   for (const bad of [{ fx: "없음" }, { fx: "toString" }, { fx: "steal", v: 0 }, { fx: "steal", v: 99 }, { name: "" }, { fx: "custom", text: "" }]) assert.throws(() => go(G, "skills", { skills: list.map((s, i) => (i ? s : { ...s, ...bad })) }));
   assert.throws(() => go(G, "skills", { skills: list.slice(1) }));
@@ -206,7 +206,7 @@ test("대장이 바뀌면 비밀 순위와 답을 지운다", () => {
   go(G, "captain", { team_no: 1, pid: G.people.find((p) => p.team_no === 1 && p.pid !== c).pid });
   assert.equal(E.answerOf(G, 1, 1).rank, null); assert.equal(E.answerOf(G, 1, 1).data, null);
 });
-test("정보 특기: 우리 조를 빼고 센다", () => {
+test("정보 능력: 우리 조를 빼고 센다", () => {
   const G = game([8, 8, 8, 8], ["lava"]); until(G, "MEET");
   [["1", "50"], ["2", "50"], ["3", "50"], ["4", "20"]].forEach(([t, x]) => go(G, "answer", { team_no: Number(t), text: x })); go(G, "next");
   assert.match(E.useSkill(G, 1, 2, { team: 4 }), /4조의 선택: 20점 다리/); const other = G.state.r[1].skills; other[6] = { ...other[6], fx: "scale" }; other[7] = { ...other[7], fx: "danger" };

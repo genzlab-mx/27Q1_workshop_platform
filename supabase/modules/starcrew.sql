@@ -47,10 +47,10 @@ create table if not exists public.starcrew_answers (
   round   integer not null,
   team_no integer not null,
   data    jsonb,          -- 답 {"v": …}
-  alt     jsonb,          -- 특기 '답 두 개'의 두 번째 답
+  alt     jsonb,          -- 능력 '답 두 개'의 두 번째 답
   rank    jsonb,          -- 대장의 가치관 순위
-  info    text,           -- 특기로 알아낸 것
-  aim     integer,        -- 특기로 지목한 조
+  info    text,           -- 능력으로 알아낸 것
+  aim     integer,        -- 능력으로 지목한 조
   pid     text,           -- 비어 있으면 진행자가 대신 입력
   primary key (run, round, team_no)
 );
@@ -385,7 +385,7 @@ begin
   end if;
   if coalesce(p_alt, false) then
     if (c ->> 'role')::integer <> 1 or c -> 'skills' -> (c ->> 'my_sign')::integer ->> 'fx' is distinct from 'alt' or m not in ('hundred', 'lava', 'island', 'cave') then
-      raise exception '두 번째 답을 낼 수 있는 특기가 아니에요';
+      raise exception '두 번째 답을 낼 수 있는 능력이 아니에요';
     end if;
     insert into public.starcrew_answers (run, round, team_no, alt) values (c ->> 'run', p_round, no, d)
     on conflict (run, round, team_no) do update set alt = excluded.alt;
@@ -419,9 +419,9 @@ begin
 end;
 $$;
 
--- 특기 쓰기. 별자리마다의 특기는 공개 상태의 skills 에 있습니다(진행자가 바꿀 수 있음).
---   지목하는 특기: 회의가 끝날 때까지 몇 번이든 바꿀 수 있습니다
---   정보를 보는 특기: 회의가 끝난 순간의 답을 보여 주고, 한 번만 쓸 수 있습니다
+-- 능력 쓰기. 별자리마다의 능력은 공개 상태의 skills 에 있습니다(진행자가 바꿀 수 있음).
+--   지목하는 능력: 회의가 끝날 때까지 몇 번이든 바꿀 수 있습니다
+--   정보를 보는 능력: 회의가 끝난 순간의 답을 보여 주고, 한 번만 쓸 수 있습니다
 create or replace function public.wc_starcrew_skill(p_knox_id text, p_token text, p_round integer, p_team integer, p_a integer, p_b integer)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
@@ -448,7 +448,7 @@ begin
     return public.wc_starcrew_me(p_knox_id, p_token);
   end if;
   if c ->> 'phase' <> 'SKILL' or not public.starcrew_open(c) then
-    raise exception '특기 시간이 끝났어요';
+    raise exception '능력 시간이 끝났어요';
   elsif (c ->> 'role')::integer <> 1 then
     raise exception '이번 라운드의 대장만 쓸 수 있어요';
   end if;
@@ -471,12 +471,12 @@ begin
     v := s -> 'r' -> p_round::text -> 'peek' -> no ->> 'danger';
   end if;
   if v is null then
-    raise exception '지금 쓸 수 있는 특기가 아니에요';
+    raise exception '지금 쓸 수 있는 능력이 아니에요';
   end if;
   insert into public.starcrew_answers (run, round, team_no, info) values (c ->> 'run', p_round, no::integer, v)
   on conflict (run, round, team_no) do update set info = excluded.info where public.starcrew_answers.info is null;
   if not found then
-    raise exception '특기는 이미 썼어요';
+    raise exception '능력은 이미 썼어요';
   end if;
   return public.wc_starcrew_me(p_knox_id, p_token);
 end;

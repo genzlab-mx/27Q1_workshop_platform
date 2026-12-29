@@ -174,9 +174,9 @@
         if (a.p_team === p.team_no || !st.r[st.round].nos.includes(a.p_team)) no("다른 조를 골라 주세요");
         return E.apply(g, { op: "aim", round: st.round, team_no: p.team_no, aim: a.p_team });
       }
-      if (st.phase !== "SKILL" || !open(st)) no("특기 시간이 끝났어요");
+      if (st.phase !== "SKILL" || !open(st)) no("능력 시간이 끝났어요");
       if (posOf(g, p) !== 1) no("이번 라운드의 대장만 쓸 수 있어요");
-      if (x && x.info) no("특기는 이미 썼어요");
+      if (x && x.info) no("능력은 이미 썼어요");
       E.apply(g, { op: "info", round: st.round, team_no: p.team_no, info: E.useSkill(g, p.team_no, p.sign, { team: a.p_team, a: a.p_a, b: a.p_b }) });
     },
     wc_starcrew_vote(a) {

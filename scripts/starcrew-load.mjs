@@ -88,7 +88,7 @@ class Phone {
       if (skill.info && skill.fx !== "alt") {
         const use = () => maybe("skill", { p_team: (this.team % T) + 1, p_a: 0, p_b: 1 });
         const both = await Promise.all([use(), use()]);
-        check(both.filter(Boolean).length === 1 && both.some((x) => x && x.info), "정보 특기가 정확히 한 번 쓰이지 않음");
+        check(both.filter(Boolean).length === 1 && both.some((x) => x && x.info), "정보 능력이 정확히 한 번 쓰이지 않음");
       }
       if (skill.fx === "alt") check((await maybe("answer", { p_data: { v: this.pick(pub) }, p_alt: true }) || {}).alt, "두 번째 답이 저장되지 않음");
     }
@@ -134,7 +134,7 @@ try {
 
   const score = {}, outs = {};
   await step("next"); await settle("자기소개");
-  await step("next"); await settle("특기 설명");
+  await step("next"); await settle("능력 설명");
   await step("next"); await settle("작전 짜기");
   for (let r = 1; r <= ROUNDS; r++) {
     await step("next"); await settle("미션 소개");
@@ -148,7 +148,7 @@ try {
     check(view.answers.filter((a) => a.sent).length === T, r + "라운드에 제출하지 못한 조가 있음");
     if (id !== "values") await answer(mate).then(() => check(false, "대장이 아닌데 제출됨"), () => {});
     if (id === "case") for (let t = 1; t <= T; t++) check(new Set(phones.filter((p) => p.team === t).flatMap((p) => p.clues)).size === 8, "조에 단서 8개가 모두 나뉘지 않음");
-    await step("next"); await settle("특기 · 투표");
+    await step("next"); await settle("능력 · 투표");
     if (view.state.phase !== "REVEAL") { await step("next"); await settle("결과"); }
     if (id !== "values") await answer(cap).then(() => check(false, "마감 뒤에 제출됨"), () => {});
     phones[0].pub.results.forEach((x) => { score[x.no] = (score[x.no] || 0) + x.total; check(x.total === x.dec + x.skill, "점수 합이 다름"); });

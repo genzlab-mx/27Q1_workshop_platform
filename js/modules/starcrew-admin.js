@@ -92,11 +92,11 @@
     const m = st.round ? E.missionNow(st) : null, more = st.round < st.plan.length, list = E.awardList(st);
     switch (st.phase) {
       case "LOBBY": return "자기소개 시작";
-      case "INTRO": return "별자리 특기 설명으로";
+      case "INTRO": return "별자리 능력 설명으로";
       case "GUIDE": return "작전 짜기로";
       case "RULES": return "1라운드 미션 소개";
       case "BRIEF": return "회의 시작";
-      case "MEET": return m.info ? "특기 시간으로" : m.id === "excuse" ? "변명 투표 시작" : "결과 공개";
+      case "MEET": return m.info ? "능력 시간으로" : m.id === "excuse" ? "변명 투표 시작" : "결과 공개";
       case "SKILL": case "VOTE": return "결과 공개";
       case "REVEAL": return more ? st.round + 1 + "라운드 미션 소개" : "시상으로";
       default: return st.award < list.length ? E.AWARD_NAMES[list[st.award]] + " 공개" : "끝";
@@ -129,7 +129,7 @@
         Z.run === "rehearsal" ? h("div.sub.warn", h("b", "리허설 중"), " · " + (fake() ? "명단에 조가 2개보다 적어 가짜 참가자 100명으로 해요." : "명단의 " + Z.people.length + "명이 모두 입장한 것으로 해요.") + " 실제 게임의 별자리와 점수에는 영향이 없습니다. 끝나면 '설정 · 마무리'에서 리허설을 끝내 주세요.") : null,
         active() ? null : h("div.between.sub.warn", h("span", "지금 다른 프로그램이 진행 중이라 참가자에게 게임이 보이지 않아요."), btn(".coral", "모든 화면에 게임 띄우기", (b) => ctx.api("set_program", { program: "starcrew" }, b))),
         h("div.between", h("div", h("div.ca-phase", (m ? st.round + "/" + st.plan.length + " " + m.icon + " " + m.name + " · " : "") + E.PHASES[st.phase] + (st.phase === "RESULTS" ? " " + st.award + "/" + E.awardList(st).length : "")),
-          h("div.sub", !m ? (st.phase === "LOBBY" && st.plan.includes("hundred") ? "우리 100명 설문 답 " + Z.surveyed + "명" : st.phase === "INTRO" ? "조별로 돌아가며 소개해요. 시간이 끝나도 저절로 넘어가지 않아요." : st.phase === "GUIDE" ? "발표 화면을 보며 특기와 점수를 설명해 주세요." : "") : m.id === "hundred" ? "정답 " + (R.truth == null ? "은 회의를 시작할 때 정해져요 (설문 답 " + Z.surveyed + "명)" : R.truth + "명 / " + R.n + "명") + " · 진행자만 보세요" : Z.caseAnswer ? "정답: " + Z.caseAnswer + " · 진행자만 보세요" : m.rule), st.phase === "REVEAL" && R.results ? h("div.sub", "발표 화면에서 결과와 특기를 차례로 보여 줍니다. 약 " + Math.round(E.revealPlan(R.results).end / 1000 + 2) + "초 걸리니, 누적 순위가 나온 뒤에 넘겨 주세요.") : null),
+          h("div.sub", !m ? (st.phase === "LOBBY" && st.plan.includes("hundred") ? "우리 100명 설문 답 " + Z.surveyed + "명" : st.phase === "INTRO" ? "조별로 돌아가며 소개해요. 시간이 끝나도 저절로 넘어가지 않아요." : st.phase === "GUIDE" ? "발표 화면을 보며 능력과 점수를 설명해 주세요." : "") : m.id === "hundred" ? "정답 " + (R.truth == null ? "은 회의를 시작할 때 정해져요 (설문 답 " + Z.surveyed + "명)" : R.truth + "명 / " + R.n + "명") + " · 진행자만 보세요" : Z.caseAnswer ? "정답: " + Z.caseAnswer + " · 진행자만 보세요" : m.rule), st.phase === "REVEAL" && R.results ? h("div.sub", "발표 화면에서 결과와 능력을 차례로 보여 줍니다. 약 " + Math.round(E.revealPlan(R.results).end / 1000 + 2) + "초 걸리니, 누적 순위가 나온 뒤에 넘겨 주세요.") : null),
         timer ? h("div.ca-timer", { "data-timer": "1" }, clock(left())) : null),
         timer ? h("div.row-btns", btn(".ghost", paused ? "▶ 이어서" : "⏸ 일시정지", (b) => act("timer", { do: paused ? "resume" : "pause" }, b)), btn(".ghost", "+30초", (b) => act("timer", { do: "add" }, b)), btn(".ghost", "즉시 종료", (b) => act("timer", { do: "end" }, b)),
           m && m.id === "case" && st.phase === "MEET" ? btn(".ghost", R.hint ? "힌트 숨기기" : "💡 힌트 보여 주기", (b) => act("hint", {}, b)) : null) : null,
@@ -172,7 +172,7 @@
       data.length ? h("div.ca-board", ...data.map((d) => h("div.ca-team" + ((d.a && d.a.sent) || (!round && d.ready === d.total) ? ".on" : ""),
         h("div.between", h("b", d.t.name), h("span.sub", "접속 " + d.online + " · 입장 " + d.ready + "/" + d.total)),
         change ? h("label.sub", "대장" + (d.co ? " (부대장 " + d.co + ")" : "") + (d.cap && d.off && Z.run === "live" ? " · 접속 안 됨" : ""), sel(d.t.name + " 대장", [["", "아직 없음", true], ...d.members], d.cap || "", (v, s) => { s.blur(); act("captain", { team_no: d.t.no, pid: v }, null, d.t.name + " 대장을 바꿨어요"); })) : null,
-        round ? h("div.ca-sent", d.a && d.a.sent ? "● " + d.a.text + (d.a.proxy ? " (대리)" : d.a.auto ? " (🎲 자동)" : "") : d.a && d.a.ranked ? "○ 순위 정함 · 답 기다리는 중" : auto ? "○ 고르는 중 · 안 내면 자동 선택" : "○ 미제출", d.a && d.a.aim ? h("div.sub", "◎ 특기로 " + d.a.aim + " 지목") : null) : null,
+        round ? h("div.ca-sent", d.a && d.a.sent ? "● " + d.a.text + (d.a.proxy ? " (대리)" : d.a.auto ? " (🎲 자동)" : "") : d.a && d.a.ranked ? "○ 순위 정함 · 답 기다리는 중" : auto ? "○ 고르는 중 · 안 내면 자동 선택" : "○ 미제출", d.a && d.a.aim ? h("div.sub", "◎ 능력으로 " + d.a.aim + " 지목") : null) : null,
         id === "excuse" && round && d.a && d.a.sent ? h("div.row-btns", ["VOTE", "REVEAL"].includes(st.phase) ? h("span.sub", d.votes + "표") : null, btn(".ghost.small", d.hidden ? "숨김 · 다시 보이기" : "이 변명 숨기기", (b) => act("hide", { team_no: d.t.no, on: !d.hidden }, b))) : null,
         write ? h("div.row-btns", btn(".ghost.small", "답 대신 입력", () => proxy(d, id, st)), d.clues ? btn(".ghost.small", "단서 다시 나누기", (b) => act("redeal", { team_no: d.t.no }, b, d.t.name + "에서 지금 접속한 사람에게 단서를 다시 나눴어요")) : null) : null))) : h("div.empty", "명단에 조가 없어요. '명단 · 조' 탭에서 먼저 조를 나눠 주세요."),
     ]);
@@ -256,7 +256,7 @@
       const now = E.SIGNS.map((_, i) => E.skillOf(st.skills, i));
       const rows = E.SIGNS.map((s, i) => {
         const k = now[i], say = h("div.sub");
-        const name = h("input.sel", { type: "text", value: k.name, maxLength: 10, "aria-label": s.name + " 특기 이름" });
+        const name = h("input.sel", { type: "text", value: k.name, maxLength: 10, "aria-label": s.name + " 능력 이름" });
         const fx = h("select.sel", { "aria-label": s.name + " 효과", onchange: () => { v.value = E.FX[fx.value].v || ""; show(); } }, ...KINDS.map(([t, is]) => h("optgroup", { label: t }, ...Object.keys(E.FX).filter((x) => is(E.FX[x])).map((x) => h("option", { value: x, selected: x === k.fx }, E.FX[x].name)))));
         const v = h("input.sel", { type: "number", min: 1, max: 50, value: k.v == null ? "" : k.v, "aria-label": s.name + " 점수", oninput: () => show() });
         const text = h("input.sel", { type: "text", maxLength: 60, value: k.text || "", placeholder: "예: 회의 중 진행자에게 질문 한 번 하기", "aria-label": s.name + " 설명" });
@@ -265,16 +265,16 @@
         return { el: h("div.ca-skill", h("b", s.icon + "\uFE0E " + s.name), name, fx, h("div.ca-num", v), h("div.ca-say", say, text)), read: () => ({ fx: fx.value, name: name.value, v: v.value === "" ? null : Number(v.value), text: text.value }) };
       });
       const save = async (extra, b, done) => { if (await act("skills", extra, b, done)) { document.activeElement.blur(); forced(ui.skills); paint(); } };
-      return [h("h2", "별자리 특기"), h("div.sub", "이름과 효과를 바꾸면 휴대폰 안내와 점수 계산이 함께 바뀝니다. 회의가 이미 시작된 라운드는 그대로 두고 다음 라운드부터 적용해요."),
+      return [h("h2", "별자리 능력"), h("div.sub", "이름과 효과를 바꾸면 휴대폰 안내와 점수 계산이 함께 바뀝니다. 회의가 이미 시작된 라운드는 그대로 두고 다음 라운드부터 적용해요."),
         h("div.ca-skills", ...rows.map((r) => r.el)),
-        h("div.row-btns", btn("", "특기 저장", (b) => save({ skills: rows.map((r) => r.read()) }, b, "특기를 저장했어요")), btn(".ghost", "기본 특기로", async (b) => { if (await ctx.ask("12개 특기를 모두 처음 상태로 되돌릴까요?", "되돌리기")) save({ reset: true }, b, "기본 특기로 되돌렸어요"); }))];
+        h("div.row-btns", btn("", "능력 저장", (b) => save({ skills: rows.map((r) => r.read()) }, b, "능력을 저장했어요")), btn(".ghost", "기본 능력으로", async (b) => { if (await ctx.ask("12개 능력을 모두 처음 상태로 되돌릴까요?", "되돌리기")) save({ reset: true }, b, "기본 능력으로 되돌렸어요"); }))];
     });
   }
   function drawSettings(st) {
     drawSkills(st);
     fill(ui.conf, st.settings, () => {
       const s = st.settings, num = (label, v) => { const i = h("input.sel", { type: "number", value: v }); return [h("label.sub", label, i), i]; };
-      const [i, intro] = num("자기소개 시간(초)", s.intro || 300), [a, meet] = num("회의 시간(초)", s.meet), [b, skill] = num("특기 시간(초)", s.skill), [c, vote] = num("변명 투표 시간(초)", s.vote);
+      const [i, intro] = num("자기소개 시간(초)", s.intro || 300), [a, meet] = num("회의 시간(초)", s.meet), [b, skill] = num("능력 시간(초)", s.skill), [c, vote] = num("변명 투표 시간(초)", s.vote);
       const save = async (x) => { await act("settings", { settings: { intro: intro.value, meet: meet.value, skill: skill.value, vote: vote.value, sound: sound.checked, staff: staff.checked, auto: auto.checked } }, x, "설정을 저장했어요"); forced(ui.conf); paint(); };
       const check = (on) => h("input", { type: "checkbox", checked: on, onchange: () => save() }); // 체크는 누르는 즉시 저장
       const sound = check(s.sound), staff = check(s.staff), auto = check(s.auto !== false);

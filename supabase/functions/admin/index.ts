@@ -417,7 +417,7 @@ Deno.serve(async (req) => {
 // 관리 서버(functions/admin/index.ts)에 같은 코드가 들어갑니다. 고친 뒤에는 꼭
 //   node scripts/sync-starcrew.mjs      을 실행하고 admin 함수를 다시 배포하세요.
 (function (root) {
-  // 마지막 두 칸은 처음에 끼워 둔 특기(FX)와 점수. 진행자가 관리 화면에서 바꿀 수 있습니다.
+  // 마지막 두 칸은 처음에 끼워 둔 능력(FX)과 점수. 진행자가 관리 화면에서 바꿀 수 있습니다.
   const SIGNS = [
     ["aries", "♈", "양자리", 321, 419, "앞장서는 돌격대장", "돌격", "duel", 10],
     ["taurus", "♉", "황소자리", 420, 520, "흔들리지 않는 뚝심왕", "철벽", "shield", 10],
@@ -434,9 +434,9 @@ Deno.serve(async (req) => {
   ].map(([id, icon, name, from, to, title, skill, fx, v]) => ({ id, icon, name, from, to, title, skill, fx, v }));
   // 자기소개에 쓰는 성격 키워드. '나와 맞다, 아니다'를 이야기하기 좋게 장점과 애교 있는 약점을 섞었습니다.
   const TRAITS = [["추진력", "솔직함", "급한 성격"], ["꾸준함", "느긋함", "황소고집"], ["말솜씨", "호기심", "변덕"], ["다정함", "깊은 정", "걱정 많음"], ["자신감", "의리", "칭찬에 약함"], ["꼼꼼함", "계획적", "완벽주의"],
-    ["공평함", "사교성", "결정이 어려움"], ["집중력", "예리한 직감", "비밀이 많음"], ["긍정적", "자유로움", "즉흥적"], ["책임감", "현실적", "일 욕심"], ["독창성", "독립심", "엉뚱함"], ["공감 능력", "상상력", "눈물 많음"]];
-  // 특기 목록. gain: 점수가 어떻게 바뀌는지 짧게 / aim: 회의하면서 다른 조 하나를 지목 / info: 다른 조와 겨루는 미션(info)의 특기 시간에만 / 나머지는 저절로
-  //   foe: 상대에게 손해가 될 수 있어 철벽에 막힙니다   v: 점수를 정할 수 있는 특기의 처음 값
+    ["공평함", "사교성", "결정이 어려움"], ["집중력", "예리한 직감", "비밀이 많음"], ["긍정적", "자유로움", "즉흥적"], ["책임감", "현실적", "일 욕심"], ["독창성", "독립심", "엉뚱함"], ["공감 잘함", "상상력", "눈물 많음"]];
+  // 능력 목록. gain: 점수가 어떻게 바뀌는지 짧게 / aim: 회의하면서 다른 조 하나를 지목 / info: 다른 조와 겨루는 미션(info)의 능력 시간에만 / 나머지는 저절로
+  //   foe: 상대에게 손해가 될 수 있어 철벽에 막힙니다   v: 점수를 정할 수 있는 능력의 처음 값
   const FX = {
     duel: { name: "결투", gain: (v) => "±" + v + "점", aim: true, foe: true, v: 10, text: (v) => "지목한 조와 점수 대결! 이기면 " + v + "점을 빼앗고, 지면 " + v + "점을 내줘요" },
     steal: { name: "가로채기", gain: (v) => "최대 +" + v + "점", aim: true, foe: true, v: 10, text: (v) => "지목한 조의 이번 라운드 점수에서 " + v + "점까지 빼앗아요" },
@@ -449,7 +449,7 @@ Deno.serve(async (req) => {
     scale: { name: "견주어 보기", gain: () => "힌트", info: true, text: () => "선택지 2개 중 더 몰린 쪽을 봐요" },
     danger: { name: "위험 감지", gain: () => "힌트", info: true, text: () => "지금 가장 위험한 선택을 봐요" },
     alt: { name: "답 두 개", gain: () => "답 2개", info: true, text: () => "답을 2개 내고 높은 점수를 받아요" },
-    shield: { name: "철벽", gain: (v) => "방어 · 최소 " + v + "점", v: 10, text: (v) => "우리 조 점수를 노리는 특기를 모두 막고, 문제를 틀려 0점이어도 " + v + "점을 받아요" },
+    shield: { name: "철벽", gain: (v) => "방어 · 최소 " + v + "점", v: 10, text: (v) => "우리 조 점수를 노리는 능력을 모두 막고, 문제를 틀려 0점이어도 " + v + "점을 받아요" },
     floor: { name: "최소 보장", gain: (v) => "최소 " + v + "점", v: 20, text: (v) => "우리 조 이번 라운드 점수가 " + v + "점보다 낮으면 " + v + "점까지 채워 줘요" },
     baton: { name: "다음 대장 응원", gain: (v) => "다음 라운드 +" + v + "점", v: 15, text: (v) => "다음 라운드에 우리 조가 문제 점수를 얻으면 +" + v },
     top: { name: "1등 보너스", gain: (v) => "+" + v + "점", v: 15, text: (v) => "우리 조가 이번 라운드 문제 점수 1등이면 +" + v },
@@ -460,9 +460,9 @@ Deno.serve(async (req) => {
     custom: { name: "직접 쓰기", own: true, text: () => "" },
   };
   const SKILLS = SIGNS.map((s) => ({ fx: s.fx, name: s.skill, v: s.v, text: null }));
-  // 별자리의 지금 특기 {fx, name, v, text, aim, info}
+  // 별자리의 지금 능력 {fx, name, v, text, aim, info}
   function skillOf(skills, sign) {
-    const mine = (skills || SKILLS)[sign], k = FX[mine.fx] ? mine : SKILLS[sign], f = FX[k.fx]; // 없어진 효과가 저장돼 있으면 처음 특기로
+    const mine = (skills || SKILLS)[sign], k = FX[mine.fx] ? mine : SKILLS[sign], f = FX[k.fx]; // 없어진 효과가 저장돼 있으면 처음 능력으로
     const v = f.v ? k.v || f.v : null;
     return { fx: k.fx, name: k.name, v, text: f.own ? k.text : f.text(v), aim: !!f.aim, info: !!f.info, own: !!f.own, gain: f.gain ? f.gain(v) : "" };
   }
@@ -479,7 +479,7 @@ Deno.serve(async (req) => {
   ];
   const mission = (id) => MISSIONS.find((m) => m.id === id);
   const LAVA = [10, 20, 30, 40, 50];
-  const PHASES = { LOBBY: "입장 · 캐릭터 확인", INTRO: "별자리 자기소개", GUIDE: "별자리 특기 설명", RULES: "규칙 · 작전 짜기", BRIEF: "미션 소개 · 대장 뽑기", MEET: "작전 회의", SKILL: "특기 사용 · 마지막 수정", VOTE: "변명 투표", REVEAL: "결과 공개", RESULTS: "시상" };
+  const PHASES = { LOBBY: "입장 · 캐릭터 확인", INTRO: "별자리 자기소개", GUIDE: "별자리 능력 설명", RULES: "규칙 · 작전 짜기", BRIEF: "미션 소개 · 대장 뽑기", MEET: "작전 회의", SKILL: "능력 사용 · 마지막 수정", VOTE: "변명 투표", REVEAL: "결과 공개", RESULTS: "시상" };
 
   // ── 간식 실종 사건 ───────────────────────────────────────────────
   // p0~p4 = 사람, i0~i4 = 물건. 다섯 층에 한 명씩, 물건도 하나씩.
@@ -636,10 +636,10 @@ Deno.serve(async (req) => {
     return a.v === "steal" ? (greedy ? 0 : 50) : greedy ? 0 : 30;
   }
 
-  // 특기를 적용하는 차례. 우리 조 점수를 올리는 것 → 뺏고 겨루는 것 → 점수가 통째로 움직이는 것
+  // 능력을 적용하는 차례. 우리 조 점수를 올리는 것 → 뺏고 겨루는 것 → 점수가 통째로 움직이는 것
   const ORDER = ["baton", "comfort", "neighbor", "plus", "gamble", "shield", "floor", "top", "bet", "ally", "steal", "duel", "copy", "share", "swap"];
   // caps {조: {pid, sign}}, last {조: 지난 라운드 결과}, aims {조: 지목한 조}, name(조) → 조 이름
-  // 특기는 ORDER 차례로 하나씩 적용하고, 바뀐 점수(now)가 다음 특기로 이어집니다. 발표 화면도 같은 차례로 보여 줍니다.
+  // 능력은 ORDER 차례로 하나씩 적용하고, 바뀐 점수(now)가 다음 능력으로 이어집니다. 발표 화면도 같은 차례로 보여 줍니다.
   // 같은 종류끼리는 turn(라운드)마다 한 조씩 밀린 순서라 늘 같은 조가 먼저 하지 않습니다.
   function settle({ id, nos, caps, subs, alts, last, x, skills, aims, name, turn }) {
     const M = mission(id), ctx = Object.assign({ nos }, x), raw = {}, used = {}, K = {}, notes = {}, now = {}, acts = {}, call = name || ((no) => no + "조");
@@ -653,7 +653,7 @@ Deno.serve(async (req) => {
       now[no] = raw[no];
     });
     const best = Math.max(0, ...nos.map((no) => raw[no]));
-    let act = null, count = 0; // 지금 계산하는 특기. ch: [[조, 점수 변화]]
+    let act = null, count = 0; // 지금 계산하는 능력. ch: [[조, 점수 변화]]
     const begin = (no, fx, sign, sk, to) => { act = { fx, sign, sk, to: to == null ? null : to, t: "", ch: [], i: count++ }; acts[no].push(act); act.no = no; };
     const add = (no, p, t) => { notes[no].push({ p: p || 0, t }); now[no] += p || 0; if (p) act.ch.push([no, p]); if (no === act.no && !act.t) act.t = t; };
     const lose = (no, p, t) => { const cut = Math.min(p, Math.max(0, now[no])); if (cut) add(no, -cut, t); }; // 가진 만큼만 잃습니다
@@ -673,7 +673,7 @@ Deno.serve(async (req) => {
       if (fx === "gamble") add(no, dec > 0 ? v : -Math.round(v / 2), dec > 0 ? "한 방 성공" : "한 방 실패");
       if (!FX[fx].aim || to === no || !nos.includes(to)) return;
       const me = call(no), you = call(to), meW = josa(me, "과", "와"), youW = josa(you, "과", "와"), gap = now[to] - now[no];
-      if (FX[fx].foe && K[to].fx === "shield") { add(no, 0, you + "의 철벽에 막혔어요"); add(to, 0, me + "의 특기를 막아 냈어요"); act.stop = true; return; }
+      if (FX[fx].foe && K[to].fx === "shield") { add(no, 0, you + "의 철벽에 막혔어요"); add(to, 0, me + "의 능력을 막아 냈어요"); act.stop = true; return; }
       if (fx === "duel") {
         if (gap < 0) { add(no, v, youW + "의 결투 승리"); lose(to, v, me + "에게 결투 패배"); }
         else if (gap > 0) { lose(no, v, youW + "의 결투 패배"); act.t = youW + "의 결투 패배"; add(to, v, me + "의 결투를 물리침"); }
@@ -694,7 +694,7 @@ Deno.serve(async (req) => {
         acts: acts[no].filter((a) => a.stop || a.ch.length).map(({ no: _, ...a }) => a) };
     });
   }
-  // 결과 발표의 시간표(ms). 답 900 → 문제 점수 2800 → 특기 하나에 each 씩 → end 에 순위
+  // 결과 발표의 시간표(ms). 답 900 → 문제 점수 2800 → 능력 하나에 each 씩 → end 에 순위
   function revealPlan(results) {
     const acts = results.flatMap((r) => (r.acts || []).map((a) => ({ ...a, no: r.no }))).sort((a, b) => a.i - b.i);
     const each = acts.length ? Math.max(2000, Math.min(3000, Math.round(24000 / acts.length))) : 0, begin = 4600;
@@ -725,7 +725,7 @@ Deno.serve(async (req) => {
     return team.filter((p) => outings(G, p.pid, n) === least);
   }
 
-  // 남은 라운드보다 아직 안 나간 사람이 많으면 한 명이 부대장으로 함께 나갑니다(특기는 대장 것만 씁니다)
+  // 남은 라운드보다 아직 안 나간 사람이 많으면 한 명이 부대장으로 함께 나갑니다(능력은 대장 것만 씁니다)
   function coList(G, no) {
     const st = G.state, team = active(G).filter((p) => p.team_no === no);
     if (!capOf(G, st.round, no) || capOf(G, st.round, no, 2)) return [];
@@ -856,7 +856,7 @@ Deno.serve(async (req) => {
       const co = pick(coList(G, no));
       if (co) doing(G, ops, { op: "cocaptain", round: st.round, team_no: no, pid: co.pid });
     });
-    R.skills = copy(st.skills || SKILLS); // 이 라운드 동안은 진행자가 특기를 바꿔도 그대로입니다
+    R.skills = copy(st.skills || SKILLS); // 이 라운드 동안은 진행자가 능력을 바꿔도 그대로입니다
     if (M.id === "hundred") {
       const done = surveyed(G);
       if (!done.length) fail("설문에 답한 사람이 없어요. '미션' 탭에서 우리 100명을 빼 주세요");
@@ -866,7 +866,7 @@ Deno.serve(async (req) => {
     if (M.id === "case") { R.clues = {}; dealClues(G, R); }
     setTimer(st, now, st.settings.meet + M.extra);
   }
-  // 회의가 끝난 순간의 답으로, 조마다 특기로 볼 수 있는 것을 미리 만들어 둡니다(서버에만 있습니다)
+  // 회의가 끝난 순간의 답으로, 조마다 능력으로 볼 수 있는 것을 미리 만들어 둡니다(서버에만 있습니다)
   function openSkill(G, now) {
     const st = G.state, R = cur(st), id = R.id, c = st.content, subs = {};
     R.nos.forEach((no) => { const a = answerOf(G, st.round, no); if (a && a.data) subs[no] = a.data.v; });
@@ -895,7 +895,7 @@ Deno.serve(async (req) => {
       const d = peek.counts[q.a] - peek.counts[q.b];
       return d ? "더 몰린 쪽: " + opts[d > 0 ? q.a : q.b] : opts[q.a] + " = " + opts[q.b] + " (똑같아요)";
     }
-    return fx === "danger" ? peek.danger : fail("지금 쓸 수 있는 특기가 아니에요");
+    return fx === "danger" ? peek.danger : fail("지금 쓸 수 있는 능력이 아니에요");
   }
   // 변명 투표: 저마다 다른 조의 변명 3개. 모든 변명이 고르게 보이게 돌아가며 나눕니다.
   function openVote(G, now) {
@@ -1067,14 +1067,14 @@ Deno.serve(async (req) => {
     } else if (name === "settings") {
       const s = a.settings || {}, num = (v, lo, hi, what) => { const n = Number(v); return intIn(n, lo, hi) ? n : fail(what + "은(는) " + lo + "~" + hi + "초로 적어 주세요"); };
       if (!!s.staff !== st.settings.staff && st.phase !== "LOBBY") fail("운영진 참여는 게임을 시작하기 전에만 바꿀 수 있어요");
-      st.settings = { intro: s.intro == null ? st.settings.intro || 300 : num(s.intro, 30, 1800, "자기소개 시간"), meet: num(s.meet, 10, 900, "회의 시간"), skill: num(s.skill, 5, 300, "특기 시간"), vote: num(s.vote, 10, 300, "투표 시간"), sound: !!s.sound, staff: !!s.staff, auto: s.auto !== false };
+      st.settings = { intro: s.intro == null ? st.settings.intro || 300 : num(s.intro, 30, 1800, "자기소개 시간"), meet: num(s.meet, 10, 900, "회의 시간"), skill: num(s.skill, 5, 300, "능력 시간"), vote: num(s.vote, 10, 300, "투표 시간"), sound: !!s.sound, staff: !!s.staff, auto: s.auto !== false };
     } else if (name === "skills") {
       const list = a.reset ? copy(SKILLS) : Array.isArray(a.skills) ? a.skills : [];
-      if (list.length !== 12) fail("특기 12개를 모두 정해 주세요");
+      if (list.length !== 12) fail("능력 12개를 모두 정해 주세요");
       st.skills = list.map((k, i) => {
         const f = Object.prototype.hasOwnProperty.call(FX, (k || {}).fx) ? FX[k.fx] : fail(SIGNS[i].name + "의 효과를 골라 주세요"), v = Number(k.v);
         if (f.v && !intIn(v, 1, 50)) fail(SIGNS[i].name + "의 점수는 1~50 사이로 적어 주세요");
-        return { fx: k.fx, name: line(k.name, 10, SIGNS[i].name + "의 특기 이름"), v: f.v ? v : null, text: f.own ? line(k.text, 60, SIGNS[i].name + "의 설명") : null };
+        return { fx: k.fx, name: line(k.name, 10, SIGNS[i].name + "의 능력 이름"), v: f.v ? v : null, text: f.own ? line(k.text, 60, SIGNS[i].name + "의 설명") : null };
       });
     } else if (name === "adjust") {
       const points = Number(a.points), no = Number(a.team_no);
@@ -1169,7 +1169,7 @@ Deno.serve(async (req) => {
     const rounds = Object.keys(st.r).map(Number).filter((r) => st.r[r].results), who = (x) => [x.pid, x.co].map((id) => (G.people.find((y) => id && y.pid === id) || {}).name).filter(Boolean).join(" · ");
     return [["[팀 순위]"], ["순위", "조", ...rounds.map((r) => mission(st.r[r].id).name), "보정", "합계"]]
       .concat(ranking(G).map((t) => [t.rank, t.name, ...rounds.map((r) => { const x = st.r[r].results.find((y) => y.no === t.no); return x ? x.total : 0; }), st.adjust.filter((a) => a.team_no === t.no).reduce((a, b) => a + b.points, 0), t.score]))
-      .concat([[], ["[라운드 기록]"], ["라운드", "미션", "조", "대장", "별자리", "답", "문제 점수", "특기 점수", "합계", "특기 내용"]])
+      .concat([[], ["[라운드 기록]"], ["라운드", "미션", "조", "대장", "별자리", "답", "문제 점수", "능력 점수", "합계", "능력 내용"]])
       .concat(rounds.flatMap((r) => st.r[r].results.map((x) => [r, mission(st.r[r].id).name, teamName(G, x.no), who(x), x.sign == null ? "" : SIGNS[x.sign].name, x.text, x.dec, x.skill, x.total, (x.sk ? x.sk + ": " : "") + ((x.notes || []).map((n) => n.t + (n.p ? " " + (n.p > 0 ? "+" : "") + n.p : "")).join(" / ") || "-")])))
       .concat([[], ["[점수 보정]"], ["조", "점수", "사유"]]).concat(st.adjust.map((a) => [teamName(G, a.team_no), a.points, a.reason]));
   }
