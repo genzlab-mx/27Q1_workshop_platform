@@ -175,7 +175,7 @@
     if (pub) skills = pub.skills;
     drawGuide(p);
     const open = !!pub && ["MEET", "SKILL", "VOTE"].includes(pub.phase) && remain(pub) > 0;
-    const shown = !!pub && !!pub.at && now() > pub.at + E.revealPlan(pub.results, pub.pace).end + 800;
+    const shown = !!pub && !!pub.at && now() > pub.at + E.revealPlan(pub.results, pub.pace, pub.at, pub.fire).end + 800;
     const scene = pub ? pub.run + pub.phase + roundKey(pub) + open : "";
     // 바뀐 것이 있을 때만, 글을 적는 중이 아닐 때만 다시 그립니다. 키보드가 닫히거나 글자가 날아가지 않습니다.
     const a = document.activeElement, typing = a && p.el.contains(a) && /^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName);
@@ -227,7 +227,7 @@
   const timerRow = (pub, label) => h("div.c-timer", h("span", label), h("b", { "data-timer": "1" }, clock(remain(pub))), pub.left != null ? h("em", "일시정지") : null);
 
   // 능력의 종류 [짧은 이름, 설명]
-  const KIND = (k) => k.own ? ["진행자 확인", "진행자가 확인하고 점수를 더해 줘요."] : k.aim ? ["◎ 지목", "능력 시간에 다른 조 하나를 지목해서 써요. 능력 시간이 없는 미션에서는 회의하면서 골라요."] : k.info ? ["💡 정보", "점수 대신 힌트를 얻어 답을 고칠 수 있어요. 숫자·선택을 겨루는 미션에서만 써요."] : ["⚡ 자동", "조건이 맞으면 저절로 적용돼요."];
+  const KIND = (k) => k.own ? ["진행자 확인", "진행자가 확인하고 점수를 더해 줘요."] : k.aim ? ["◎ 지목", "능력 시간에 다른 조 하나를 지목해서 써요."] : k.info ? ["💡 정보", "점수 대신 힌트를 얻어 답을 고칠 수 있어요. 숫자·선택을 겨루는 미션에서만 써요."] : ["⚡ 자동", "조건이 맞으면 저절로 적용돼요."];
   // 자기소개: 내 별자리의 키워드 세 개
   const introCard = (me) => box(face(me.sign, ".mid"), h("div.c-title", E.SIGNS[me.sign].name + "는\n" + E.SIGNS[me.sign].title), h("div.c-traits", ...E.TRAITS[me.sign].map((w) => h("b", w))), h("p.c-sub", "나와 맞는 키워드인지, 사례를 들어 소개해 주세요."));
   const SCENES = {
@@ -256,7 +256,7 @@
     SKILL(p, pub, me, is) {
       const m = missionOf(pub), cap = me.crew.find((x) => x.now === 1);
       if (!pub.playing.includes(me.team_no) || !cap) return [say("능력 시간", "앞쪽 화면을 봐 주세요!")];
-      return [timerRow(pub, "능력 · 마지막 수정"), skillBox(p, pub, me, is, m, cap), ...PLAY.basic(p, pub, me, is, m)];
+      return [timerRow(pub, "능력 · 마지막 수정"), skillBox(p, pub, me, is, m, cap), ...PLAY[m.id === "values" || m.id === "case" ? m.id : "basic"](p, pub, me, is, m)];
     },
     VOTE(p, pub, me, is) {
       const lines = me.lines || [], v = p.form.vote != null ? p.form.vote : me.vote;
@@ -344,10 +344,12 @@
       if (!is.open) return [over(me, pub, m)];
       if (me.role === 1) {
         if (me.sent) return [say("조원이 답을 냈어요!", "과연 내 마음을 맞혔을까요?\n결과가 나올 때까지 비밀이에요.")];
+        if (pub.phase === "SKILL") return [say("조원이 아직 답을 고르고 있어요", "순위는 비밀이에요. 힌트를 주면 안 돼요!")];
         const v = p.form.rank || me.rank || [], kept = me.rank && same(me.rank, v);
         return [box(h("div.c-title", "나에게 중요한\n순서는?"), h("p.c-sub", "솔직하게, 화면은 가리고! 힌트를 주면 안 돼요."), ...order(pub.data.items, v, (x) => { p.form.rank = x; draw(p); }),
           h("button.c-gold", { type: "button", disabled: v.length < 5 || kept || p.busy, onclick: () => act(p, pub, "rank", { p_rank: v }, () => { delete p.form.rank; }) }, p.busy ? "보내는 중…" : kept ? "✓ 비밀 순위 저장됨" : "비밀 순위 정하기"))];
       }
+      if (!me.ranked && pub.phase === "SKILL") return [say("출전자가 순위를 정하지 않았어요", "이번 라운드는 답을 낼 수 없어요.")];
       if (!me.ranked) return [say("출전자가 순위를 정하는 중", "그동안 출전자가 뭘 중요하게 여길지\n조원끼리 이야기해 보세요!"), box(h("div.c-tags", ...pub.data.items.map((x) => h("span", x))))];
       return [answerBox(p, pub, me, m), h("p.c-sub.center", "출전자를 뺀 조원 가운데 한 명이 대표로 내면 돼요.")];
     },
@@ -355,7 +357,7 @@
       const d = pub.data, clues = me.clues || [];
       const mine = h("div.cc.left.c-clue", h("h3", "🔎 나만 아는 단서"), ...(clues.length ? clues.map((x) => h("p", x)) : [h("p.c-sub", "나에게 온 단서가 없어요. 조원의 단서를 정리해 주세요!")]), h("p.c-sub", "화면은 보여 주지 말고 말로만 알려 주세요."));
       const facts = h("div.cc.left", h("h3", d.title), h("p.c-sub", "다섯 사람이 다섯 층에 한 명씩, 물건도 하나씩 들고 있었어요. " + E.josa(d.snack, "이", "가") + " 사라진 층에 있던 사람이 범인!"), d.hint ? h("div.c-state.on", "💡 " + d.hint) : null, memo(p, d));
-      return [mine, facts, !is.open ? over(me, pub, m) : me.role ? answerBox(p, pub, me, m) : waitBox(p, pub, me, m, "추리가 끝나면 출전자가 범인과 장소를 지목해요.")];
+      return [pub.phase === "MEET" ? mine : null, facts, !is.open ? over(me, pub, m) : me.role ? answerBox(p, pub, me, m) : waitBox(p, pub, me, m, "추리가 끝나면 출전자가 범인과 장소를 지목해요.")];
     },
   };
   // 내 휴대폰에만 남는 추리 메모
@@ -378,10 +380,10 @@
     return box(skillHead(cap, s), h("div.c-tags.btns", ...pub.playing.filter((x) => x !== me.team_no).map((x) => h("button", { type: "button", disabled: p.busy, "aria-pressed": String(me.aim === x), onclick: () => act(p, pub, "skill", { p_team: x, p_a: null, p_b: null }) }, nameOf(pub, x)))),
       h("div.c-state" + (who ? ".on" : ""), who ? "◎ " + who + " 지목 완료 (마감 전까지 바꿀 수 있어요)" : "지목할 조를 눌러 주세요. 안 누르면 능력을 못 써요!"));
   }
-  // 회의 시간: 능력 시간이 따로 있는 미션에서는 문제만 풉니다. 없는 미션(가치관 · 변명 · 사건 · 협상)에서만 회의하면서 능력을 씁니다.
+  // 회의 시간에는 문제만 풉니다. 서버(admin 함수)가 예전 것이라 능력 시간이 없는 미션이 있으면(split 없음) 회의하면서 씁니다.
   function meetSkill(p, pub, me, is, cap) {
     const s = skill(cap.sign);
-    if (missionOf(pub).info) return pub.practice ? null : h("p.c-sub.center", "지금은 문제만 풀어요. 능력은 다음 ‘능력 시간’에 써요!");
+    if (pub.split || missionOf(pub).info) return pub.practice ? null : h("p.c-sub.center", "지금은 문제만 풀어요. 능력은 다음 ‘능력 시간’에 써요!");
     return s.aim ? aimBox(p, pub, me, is, cap, s) : s.own ? box(skillHead(cap, s)) : null;
   }
   function skillBox(p, pub, me, is, m, cap) {
@@ -389,6 +391,7 @@
     if (s.aim) return aimBox(p, pub, me, is, cap, s);
     const head = [skillHead(cap, s)];
     if (me.info) return box(...head, h("div.c-info", me.info), h("p.c-sub", "회의가 끝난 순간의 답이에요. 그 뒤에 바뀌었을 수도 있어요!"));
+    if (s.info && !m.info) return box(...head, h("p.c-sub", "이번 미션에서는 쓸 수 없는 능력이에요."));
     if (!s.info) return box(...head, h("p.c-sub", s.own ? "진행자의 안내에 따라 써 주세요." : "이 능력은 점수를 계산할 때 저절로 적용돼요."));
     if (me.role !== 1) return box(...head, h("p.c-sub", "출전자가 능력을 쓸 수 있어요. 함께 의논해 주세요!"));
     if (!is.open) return box(...head);
@@ -435,7 +438,7 @@
     if (v.room) v.room.set(pub ? pub.teams.map((t) => "t" + t.no) : []);
     v.sound.on = !!pub && pub.sound;
     if (pub) skills = pub.skills;
-    const sig = pub ? JSON.stringify([pub.run, pub.phase, roundKey(pub), pub.plan, pub.data, pub.at, pub.show, pub.award, pub.teams, pub.phase === "RESULTS" ? pub.awards : 0, pub.phase === "GUIDE" ? pub.skills : 0]) : "none";
+    const sig = pub ? JSON.stringify([pub.run, pub.phase, roundKey(pub), pub.plan, pub.data, pub.at, pub.fire, pub.show, pub.award, pub.teams, pub.phase === "RESULTS" ? pub.awards : 0, pub.phase === "GUIDE" ? pub.skills : 0]) : "none";
     if (sig !== v.sig) {
       const before = v.pub;
       v.sig = sig;
@@ -590,7 +593,7 @@
     },
     // 답 → 문제 점수 → 능력 하나씩 → 순위. 새로고침해도 서버 시각에 맞춰 이어집니다.
     REVEAL(v, pub) {
-      const plan = E.revealPlan(pub.results, pub.pace), rows = {}, wide = pub.results.length > 14; // 조가 많으면 표는 3칸씩, 순위는 아래쪽에
+      const plan = E.revealPlan(pub.results, pub.pace, pub.at, pub.fire), rows = {}, wide = pub.results.length > 14; // 조가 많으면 표는 3칸씩, 순위는 아래쪽에
       const table = h("div.cs-table" + (wide ? "" : pub.results.length > 7 ? ".two" : ""), { style: "--rows:" + Math.ceil(pub.results.length / 3) }, ...pub.results.map((r) => {
         const sk = h("span.s3"), p = h("b.p.s2"), el = h("div.cs-line" + (r.dec > 0 ? ".ok" : ""), face(r.sign), h("span.n", nameOf(pub, r.no)),
           h("span.a", h("b.s1" + (r.text.length > 13 ? ".long" : ""), (r.auto ? "🎲 " : "") + r.text), h("small", h("span.s2", "문제 " + r.dec), sk)), p);
@@ -626,8 +629,10 @@
         v.shown = n;
         wrap.dataset.step = n;
         let next = n === 0 ? 900 : n === 1 ? 2800 : n === 2 ? begin : begin + (i + 1) * each;
-        if (n < 3) show(0);
-        else if (n === 4) { calm(); show(-1); return; }
+        if (n < 3) {
+          show(0);
+          if (n === 2 && begin === Infinity) return; // 진행자가 누르기를 기다립니다
+        } else if (n === 4) { calm(); show(-1); return; }
         else if (i !== v.act) {
           v.act = i;
           calm();

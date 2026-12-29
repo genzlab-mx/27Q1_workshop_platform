@@ -82,7 +82,10 @@
     if (["LOBBY", "RULES", "MEET", "VOTE"].includes(scene)) for (let k = 0; k < 4; k++) go("bots");
     if (scene === "MEET" && role !== "sent") g.answers.filter((x) => x.round === st().round && x.team_no === p.team_no).forEach((x) => { x.data = null; });
     if (scene === "RESULTS") for (let i = 0; i < award; i++) go("next");
-    if (scene === "REVEAL") st().r[st().round].at -= 60000;
+    if (scene === "REVEAL") { // 연출이 끝난 화면으로. &swait=1 이면 능력을 쓰기 전 화면
+      if (E.waiting(st()) && !q("swait")) { go("next"); st().r[st().round].fire -= 60000; }
+      st().r[st().round].at -= 60000;
+    }
   }
   function fillMine(g, p) {
     const s = g.state, id = s.r[s.round].id, v = { hundred: 40, lava: 3, values: [0, 1, 2, 3, 4], island: [0, 3, 5], excuse: s.content.excuse.words.join("가 ") + "를 막고 있어서 계단으로 걸어왔습니다", cave: 3, case: [1, 2], nego: "share" }[id];

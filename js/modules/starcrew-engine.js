@@ -20,7 +20,7 @@
   // 자기소개에 쓰는 성격 키워드. '나와 맞다, 아니다'를 이야기하기 좋게 장점과 애교 있는 약점을 섞었습니다.
   const TRAITS = [["추진력", "솔직함", "급한 성격"], ["꾸준함", "느긋함", "황소고집"], ["말솜씨", "호기심", "변덕"], ["다정함", "깊은 정", "걱정 많음"], ["자신감", "의리", "칭찬에 약함"], ["꼼꼼함", "계획적", "완벽주의"],
     ["공평함", "사교성", "결정이 어려움"], ["집중력", "예리한 직감", "비밀이 많음"], ["긍정적", "자유로움", "즉흥적"], ["책임감", "현실적", "일 욕심"], ["독창성", "독립심", "엉뚱함"], ["공감 잘함", "상상력", "눈물 많음"]];
-  // 능력 목록. gain: 점수가 어떻게 바뀌는지 짧게 / aim: 다른 조 하나를 지목(능력 시간에, 능력 시간이 없는 미션은 회의하면서) / info: 다른 조와 겨루는 미션(info)의 능력 시간에만 / 나머지는 저절로
+  // 능력 목록. gain: 점수가 어떻게 바뀌는지 짧게 / aim: 다른 조 하나를 지목(능력 시간에) / info: 다른 조와 겨루는 미션(info)의 능력 시간에만 / 나머지는 저절로
   //   foe: 상대가 점수를 잃을 때 철벽에 막힙니다   v: 점수를 정할 수 있는 능력의 처음 값
   const FX = {
     duel: { name: "결투", gain: (v) => "±" + v + "점", aim: true, foe: true, v: 10, text: (v) => "지목한 조와 점수 대결! 이기면 " + v + "점을 빼앗고, 지면 " + v + "점을 내줘요" },
@@ -287,9 +287,11 @@
   // 결과 발표의 시간표(ms). 답 900 → 문제 점수 2800 → 능력 하나에 each 씩 → end 에 순위
   // pace: 능력 하나를 보여 주는 시간(초). 능력이 몇 개든 하나의 빠르기는 같습니다.
   const PACE = 3;
-  function revealPlan(results, pace) {
+  // at: 결과를 띄운 때, fire: 진행자가 '능력 사용하기'를 누른 때. 아직 누르지 않았으면(null) 문제 점수에서 멈춰 기다립니다.
+  function revealPlan(results, pace, at, fire) {
     const acts = results.flatMap((r) => (r.acts || []).map((a) => ({ ...a, no: r.no }))).sort((a, b) => a.i - b.i);
-    const each = acts.length ? Math.round((Number(pace) || PACE) * 1000) : 0, begin = 4600;
+    const each = acts.length ? Math.round((Number(pace) || PACE) * 1000) : 0;
+    const begin = !acts.length || fire === undefined ? 4600 : fire === null ? Infinity : Math.max(fire - at, 2800) + 600;
     return { acts, each, begin, end: begin + acts.length * each };
   }
 
@@ -391,11 +393,12 @@
       run: G.run, tick: st.tick, phase: st.phase, round: st.round, rounds: st.plan.length, plan: st.plan, sound: st.settings.sound, staff: st.settings.staff, skills: (inRound && R.skills) || st.skills || SKILLS,
       ends: st.timer.ends, left: st.timer.left, teams: nos.map((no) => ({ no, name: teamName(G, no) })),
       survey: surveyOpen(st) ? st.content.hundred.questions : null, mission: inRound ? missionNow(st).id : null, data: inRound ? brief(G) : null,
-      practice: !!st.practice, playing: inRound && R.nos ? R.nos : null, autoOn: autoOn(st), auto: ["SKILL", "VOTE"].includes(st.phase) ? (R.nos || []).filter((no) => isAuto(answerOf(G, st.round, no))) : [], at: null, results: null, show: null, ranking: null, awardList: null, award: 0, awards: null,
+      practice: !!st.practice, split: true /* 모든 미션에 능력 시간이 따로 있음 */, playing: inRound && R.nos ? R.nos : null, autoOn: autoOn(st), auto: ["SKILL", "VOTE"].includes(st.phase) ? (R.nos || []).filter((no) => isAuto(answerOf(G, st.round, no))) : [], at: null, results: null, show: null, ranking: null, awardList: null, award: 0, awards: null,
     };
     if (st.phase === "REVEAL" && R.results) {
       out.at = R.at;
       out.pace = R.pace;
+      out.fire = R.fire;
       out.results = R.results.map(({ no, sign, sk, dec, skill, total, alt, auto, text, notes, acts }) => ({ no, sign, sk, dec, skill, total, alt, auto: !!auto, text, notes: notes || [], acts: acts || [] }));
       out.show = R.show;
     }
@@ -470,6 +473,8 @@
     R.nos.forEach((no) => { const a = answerOf(G, st.round, no); if (a && a.data) subs[no] = a.data.v; });
     const name = (i) => (id === "lava" ? LAVA[i] + "점 다리" : id === "cave" ? i + 1 + "층" : c.island.items[i]);
     R.peek = {};
+    setTimer(st, now, st.settings.skill);
+    if (!mission(id).info) return; // 정보 능력은 숫자·선택을 겨루는 미션에서만 씁니다
     R.nos.forEach((no) => {
       const mine = subs[no], others = R.nos.filter((k) => k !== no && subs[k] != null).map((k) => subs[k]);
       const counts = id === "hundred" ? [mine == null ? 0 : others.filter((v) => v > mine).length, mine == null ? 0 : others.filter((v) => v < mine).length]
@@ -479,7 +484,6 @@
       else if (others.length) danger = id === "lava" ? "가장 붐비는 곳: " + name(counts.indexOf(Math.max(...counts))) : id === "cave" ? "가장 깊이 간 조: " + name(Math.max(...others) - 1) : "가장 인기 없는 물건: " + name(counts.indexOf(Math.min(...counts)));
       R.peek[no] = { spy: answerText(id, subs[no] == null ? null : { v: subs[no] }, c), counts, danger };
     });
-    setTimer(st, now, st.settings.skill);
   }
   // 견주어 보기에서 고를 수 있는 선택지
   function options(id, c) { return id === "hundred" ? ["우리보다 많이 적은 조", "우리보다 적게 적은 조"] : id === "lava" ? LAVA.map((x) => x + "점 다리") : id === "cave" ? [1, 2, 3, 4, 5].map((x) => x + "층") : c; }
@@ -487,6 +491,7 @@
   function useSkill(G, no, sign, q) {
     const fx = skillOf(cur(G.state).skills, sign).fx;
     const st = G.state, R = cur(st), peek = R.peek[no], opts = options(R.id, st.content.island.items);
+    if (!peek) fail("이번 미션에서는 쓸 수 없는 능력이에요");
     if (fx === "spy") return q.team !== no && R.peek[q.team] ? teamName(G, q.team) + "의 선택: " + R.peek[q.team].spy : fail("다른 조를 골라 주세요");
     if (fx === "scale") {
       if (q.a === q.b || !intIn(q.a, 0, opts.length - 1) || !intIn(q.b, 0, opts.length - 1)) fail("서로 다른 선택지 2개를 골라 주세요");
@@ -553,6 +558,7 @@
       : id === "nego" ? { steal: count("steal"), share: count("share") }
       : id === "excuse" ? { lines: Object.keys(R.lines || {}).map(Number).filter((no) => !(R.hidden || []).includes(no)).map((no) => ({ team: teamName(G, no), text: R.lines[no], votes: votes[no] || 0, score: R.results.find((x) => x.no === no).dec })).sort((a, b) => b.score - a.score || b.votes - a.votes).slice(0, 3) } : {};
     R.at = now;
+    R.fire = null; // 진행자가 누르면 그때부터 능력을 보여 줍니다
     R.pace = st.settings.pace || PACE; // 발표 도중에 설정을 바꿔도 시간표가 흔들리지 않게 합니다
     noTimer(st);
   }
@@ -564,6 +570,8 @@
     Object.assign(st, { practice: false, phase, round: 0, r: {} });
     noTimer(st);
   }
+  // 결과를 띄웠고, 보여 줄 능력이 있는데 진행자가 아직 누르지 않았나
+  const waiting = (st) => { const R = cur(st); return st.phase === "REVEAL" && !!R.results && R.fire === null && revealPlan(R.results).acts.length > 0; };
   function next(G, now, ops) {
     const st = G.state, M = st.round ? missionNow(st) : null;
     const round = () => { st.phase = "BRIEF"; st.r[st.round] = st.r[st.round] || {}; };
@@ -575,13 +583,16 @@
       case "BRIEF": openMeet(G, now, ops); st.phase = "MEET"; return;
       case "MEET":
         fillAnswers(G, ops);
-        if (M.info) { openSkill(G, now); st.phase = "SKILL"; }
-        else if (M.id === "excuse" && G.answers.some((a) => a.round === st.round && a.data)) { openVote(G, now); st.phase = "VOTE"; }
+        openSkill(G, now);
+        st.phase = "SKILL";
+        return;
+      case "SKILL":
+        fillAnswers(G, ops);
+        if (M.id === "excuse" && G.answers.some((a) => a.round === st.round && a.data)) { openVote(G, now); st.phase = "VOTE"; }
         else { openReveal(G, now); st.phase = "REVEAL"; }
         return;
-      case "SKILL": fillAnswers(G, ops); openReveal(G, now); st.phase = "REVEAL"; return;
       case "VOTE": openReveal(G, now); st.phase = "REVEAL"; return;
-      case "REVEAL": if (st.practice) endPractice(G, ops, "RULES"); else if (st.round < st.plan.length) { st.round++; round(); } else { st.phase = "RESULTS"; st.award = 0; } return;
+      case "REVEAL": if (waiting(st)) cur(st).fire = now; else if (st.practice) endPractice(G, ops, "RULES"); else if (st.round < st.plan.length) { st.round++; round(); } else { st.phase = "RESULTS"; st.award = 0; } return;
       case "RESULTS": if (st.award >= awardList(st).length) fail("마지막 화면이에요"); st.award++; return;
     }
   }
@@ -595,8 +606,10 @@
       case "BRIEF": if (st.practice) endPractice(G, ops, "GUIDE"); else if (st.round > 1) { st.round--; st.phase = "REVEAL"; } else { st.phase = "RULES"; st.round = 0; } return;
       case "MEET": st.phase = "BRIEF"; doing(G, ops, { op: "clear", round: st.round }); st.r[st.round] = {}; noTimer(st); return;
       case "SKILL": st.phase = "MEET"; setTimer(st, now, 30); return;
-      case "VOTE": st.phase = "MEET"; doing(G, ops, { op: "unvote", round: st.round }); setTimer(st, now, 30); return;
-      case "REVEAL": delete R.results; delete R.show; st.phase = M.info ? "SKILL" : M.id === "excuse" && R.ballots ? "VOTE" : "MEET"; setTimer(st, now, 30); return;
+      case "VOTE": st.phase = "SKILL"; doing(G, ops, { op: "unvote", round: st.round }); setTimer(st, now, 30); return;
+      case "REVEAL":
+        if (R.fire && revealPlan(R.results).acts.length) { R.fire = null; return; } // 능력을 보여 주기 전으로
+        delete R.results; delete R.show; st.phase = M.id === "excuse" && R.ballots ? "VOTE" : "SKILL"; setTimer(st, now, 30); return;
       case "RESULTS": if (st.award > 0) st.award--; else st.phase = "REVEAL"; return;
     }
   }
@@ -772,7 +785,6 @@
         if (!cap.joined && !(a && a.rank)) return doing(G, ops, { op: "rank", round: st.round, team_no: no, rank: shuffle([0, 1, 2, 3, 4]) });
         if (people.some((p) => p.team_no === no && p.joined && p !== cap)) return; // 사람이 맡은 조원이 답합니다
       } else if (cap.joined) return;
-      if (!missionNow(st).info && aims(no)) doing(G, ops, { op: "aim", round: st.round, team_no: no, aim: pickOne(R.nos.filter((x) => x !== no)) });
       const data = a && a.data ? null : botAnswer(G, no);
       if (data) doing(G, ops, { op: "answer", round: st.round, team_no: no, data, pid: cap.pid });
     });
@@ -794,5 +806,5 @@
 
   const ACTIONS = ["next", "prev", "skip", "timer", "captain", "answer", "hide", "redeal", "hint", "sign", "signs", "unlink", "plan", "content", "settings", "skills", "adjust", "adjust_delete", "restart", "bots"];
   root.StarcrewEngine = { SIGNS, TRAITS, FX, SKILLS, skillOf, MISSIONS, PRACTICE, PACE, LAVA, PHASES, CASES, CONTENT, AWARD_NAMES, PROXY, ACTIONS, mission, signOf, parseSign, clueTexts, solveCase, caseAnswer, validAnswer, answerText, readAnswer,
-    lavaLimit, groupsOf, neighbor, decide, settle, revealPlan, eligible, coList, options, useSkill, outings, active, inGame, teamNos, teamName, label, josa, capOf, answerOf, missionNow, played, practiceOf, totals, ranking, awards, awardList, newState, publicState, adminView, act, apply, makeBots, rehearse, resultTable, surveyOpen };
+    lavaLimit, groupsOf, neighbor, decide, settle, revealPlan, eligible, coList, options, useSkill, outings, active, inGame, teamNos, teamName, label, josa, capOf, answerOf, missionNow, waiting, played, practiceOf, totals, ranking, awards, awardList, newState, publicState, adminView, act, apply, makeBots, rehearse, resultTable, surveyOpen };
 })(globalThis);

@@ -70,7 +70,7 @@ class Phone {
     const round = { p_round: pub.round }, maybe = (name, args) => this.call("wc_starcrew_" + name, { ...round, ...args }).then((x) => x, () => null);
     if (pub.phase === "BRIEF" && me.can) await maybe("captain", { p_on: true }); // 여럿이 한꺼번에 누릅니다
     const skill = E.skillOf(pub.skills, me.sign == null ? this.sign : me.sign);
-    if (pub.phase === (E.mission(pub.mission || "hundred").info ? "SKILL" : "MEET") && me.role === 1 && skill.aim) {
+    if (pub.phase === "SKILL" && me.role === 1 && skill.aim) {
       const to = (this.team % T) + 1, aim = () => maybe("skill", { p_team: to, p_a: null, p_b: null });
       check((await Promise.all([aim(), aim()])).every((x) => x && x.aim === to), "지목한 조가 저장되지 않음");
     }
@@ -85,12 +85,13 @@ class Phone {
       }
     }
     if (pub.phase === "SKILL" && me.role === 1) {
-      if (skill.info && skill.fx !== "alt") {
+      if (!E.mission(pub.mission).info) { /* 정보 능력을 쓸 수 없는 미션 */ }
+      else if (skill.info && skill.fx !== "alt") {
         const use = () => maybe("skill", { p_team: (this.team % T) + 1, p_a: 0, p_b: 1 });
         const both = await Promise.all([use(), use()]);
         check(both.filter(Boolean).length === 1 && both.some((x) => x && x.info), "정보 능력이 정확히 한 번 쓰이지 않음");
       }
-      if (skill.fx === "alt") check((await maybe("answer", { p_data: { v: this.pick(pub) }, p_alt: true }) || {}).alt, "두 번째 답이 저장되지 않음");
+      if (skill.fx === "alt" && E.mission(pub.mission).info) check((await maybe("answer", { p_data: { v: this.pick(pub) }, p_alt: true }) || {}).alt, "두 번째 답이 저장되지 않음");
     }
     if (pub.phase === "VOTE" && me.lines.length) await this.call("wc_starcrew_vote", { ...round, p_line: me.lines[this.i % me.lines.length].i });
     this.done = pub.tick;
@@ -150,8 +151,9 @@ try {
     check(view.answers.filter((a) => a.sent).length === T, r + "라운드에 제출하지 못한 조가 있음");
     if (id !== "values") await answer(mate).then(() => check(false, "출전자가 아닌데 제출됨"), () => {});
     if (id === "case") for (let t = 1; t <= T; t++) check(new Set(phones.filter((p) => p.team === t).flatMap((p) => p.clues)).size === 8, "조에 단서 8개가 모두 나뉘지 않음");
-    await step("next"); await settle("능력 · 투표");
-    if (view.state.phase !== "REVEAL") { await step("next"); await settle("결과"); }
+    await step("next"); await settle("능력");
+    while (view.state.phase !== "REVEAL") { await step("next"); await settle("투표 · 결과"); }
+    if (E.waiting(view.state)) { check(phones[0].pub.fire === null, "누르기 전에 능력이 발동됨"); await step("next"); await settle("능력 발동"); }
     if (id !== "values") await answer(cap).then(() => check(false, "마감 뒤에 제출됨"), () => {});
     phones[0].pub.results.forEach((x) => { score[x.no] = (score[x.no] || 0) + x.total; check(x.total === x.dec + x.skill, "점수 합이 다름"); });
     if (id === "hundred") check(phones[0].pub.show.truth === phones.filter((p) => p.survey[0]).length, "설문 집계가 직접 센 값과 다름");

@@ -157,7 +157,7 @@ test("능력 고치기: 확인하고, 다음 라운드부터 적용하고, 다�
   for (const bad of [{ fx: "없음" }, { fx: "toString" }, { fx: "steal", v: 0 }, { fx: "steal", v: 99 }, { name: "" }, { fx: "custom", text: "" }]) assert.throws(() => go(G, "skills", { skills: list.map((s, i) => (i ? s : { ...s, ...bad })) }));
   assert.throws(() => go(G, "skills", { skills: list.slice(1) }));
   until(G, "MEET"); go(G, "skills", { skills: list });
-  assert.equal(E.publicState(G).skills[0].fx, "duel"); go(G, "next"); go(G, "next"); go(G, "next");
+  assert.equal(E.publicState(G).skills[0].fx, "duel"); until(G, "REVEAL"); until(G, "BRIEF");
   assert.equal(E.publicState(G).skills[0].name, "낚아채기"); assert.match(E.skillOf(E.publicState(G).skills, 0).text, /25점/);
   go(G, "restart"); assert.equal(G.state.skills[0].fx, "steal"); go(G, "skills", { reset: true }); assert.deepEqual(G.state.skills, E.SKILLS);
 });
@@ -201,7 +201,7 @@ test("공개 상태에 정답, 단서, 다른 조의 답이 없다", () => {
 test("변명 숨기기: 투표에서 빠지고 화면에도 나오지 않는다", () => {
   const G = game([8, 8, 8], ["excuse"]); until(G, "MEET");
   for (const t of [1, 2, 3]) go(G, "answer", { team_no: t, text: t + " 오리가 엘리베이터를 탔다" });
-  go(G, "next"); assert.ok(Object.values(G.state.r[1].ballots).every((b) => b.length === 2));
+  until(G, "VOTE"); assert.ok(Object.values(G.state.r[1].ballots).every((b) => b.length === 2));
   G.people.filter((p) => p.team_no === 1).forEach((p) => E.apply(G, { op: "vote", round: 1, pid: p.pid, team_no: 2 }));
   go(G, "hide", { team_no: 2, on: true }); go(G, "next");
   assert.ok(!JSON.stringify(E.publicState(G)).includes("2 오리가")); assert.equal(G.state.r[1].results[1].dec, 10);
@@ -263,8 +263,27 @@ test("연습 문제: 본게임처럼 풀고, 끝나면 답과 점수와 출전 �
   go(G, "prev"); assert.equal(G.state.phase, "RULES"); go(G, "prev"); assert.equal(G.state.phase, "GUIDE");
   until(G, "RESULTS"); assert.equal(E.resultTable(G)[1].filter((x) => x === "우리 100명").length, 1);
 });
-test("리허설: 능력 시간이 있는 미션은 회의 중에 지목하지 않고 능력 시간에 지목한다", () => {
-  for (const [plan, info] of [["hundred", true], ["lava", true], ["nego", false]]) {
+test("모든 미션에 능력 시간이 있고, 변명 대회는 그다음에 투표한다", () => {
+  for (const { id } of E.MISSIONS) {
+    const G = game([6, 6, 6], [id]); until(G, "MEET"); go(G, "next"); assert.equal(G.state.phase, "SKILL", id); assert.equal(G.state.timer.ends, 31000);
+    if (id === "excuse" || id === "nego") assert.throws(() => E.useSkill(G, 1, 2, { team: 2 }), /이번 미션/);
+    go(G, "prev"); assert.equal(G.state.phase, "MEET"); go(G, "next"); go(G, "next"); assert.equal(G.state.phase, id === "excuse" ? "VOTE" : "REVEAL");
+    if (id === "excuse") { go(G, "prev"); assert.equal(G.state.phase, "SKILL"); go(G, "next"); go(G, "next"); assert.equal(G.state.phase, "REVEAL"); }
+  }
+});
+test("결과 공개: 진행자가 눌러야 능력이 발동되고, 이전 단계로 다시 보여 줄 수 있다", () => {
+  const G = game([6, 6, 6], ["cave", "lava"]); G.state.skills = G.state.skills.map(() => ({ fx: "plus", name: "시험", v: 10, text: null }));
+  until(G, "MEET"); [["1", "2"], ["2", "3"], ["3", "5"]].forEach(([t, x]) => go(G, "answer", { team_no: Number(t), text: x })); until(G, "REVEAL");
+  let pub = E.publicState(G); const plan = () => E.revealPlan(pub.results, pub.pace, pub.at, pub.fire);
+  assert.equal(pub.fire, null); assert.ok(E.waiting(G.state)); assert.equal(plan().begin, Infinity); assert.equal(plan().end, Infinity);
+  E.act(G, "next", {}, 21000); pub = E.publicState(G); assert.deepEqual([pub.phase, pub.round, pub.fire], ["REVEAL", 1, 21000]); assert.equal(plan().begin, 20600); assert.equal(plan().end, 20600 + 2 * 3000);
+  const rank = E.ranking(G); go(G, "prev"); assert.ok(E.waiting(G.state)); assert.deepEqual(E.ranking(G), rank);
+  go(G, "next"); assert.equal(E.publicState(G).fire, 1000); go(G, "next"); assert.deepEqual([G.state.phase, G.state.round], ["BRIEF", 2]);
+  const N = game([6, 6], ["cave"]); N.state.skills = N.state.skills.map(() => ({ fx: "custom", name: "시험", v: null, text: "말로" })); until(N, "REVEAL");
+  assert.ok(!E.waiting(N.state)); go(N, "next"); assert.equal(N.state.phase, "RESULTS"); // 보여 줄 능력이 없으면 기다리지 않는다
+});
+test("리허설: 회의 중에 지목하지 않고 능력 시간에 지목한다", () => {
+  for (const [plan, info] of [["hundred", true], ["lava", true], ["nego", true]]) {
     const G = E.rehearse(game([6, 6, 6, 6, 6, 6]), null); G.state.settings.practice = info && plan === "hundred"; G.state.plan = [plan];
     G.state.skills = G.state.skills.map(() => ({ fx: "steal", name: "시험", v: 10, text: null }));
     for (let k = 0; k < 8; k++) go(G, "bots"); until(G, "MEET"); for (let k = 0; k < 20; k++) go(G, "bots");

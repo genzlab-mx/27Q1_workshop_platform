@@ -19,7 +19,7 @@
   async function refresh() {
     if (asking) return;
     asking = true;
-    const bots = Z && Z.run === "rehearsal" && ["LOBBY", "INTRO", "GUIDE", "RULES", "BRIEF", "MEET", "VOTE"].includes(Z.state.phase);
+    const bots = Z && Z.run === "rehearsal" && ["LOBBY", "INTRO", "GUIDE", "RULES", "BRIEF", "MEET", "SKILL", "VOTE"].includes(Z.state.phase);
     // 조용한 읽기는 진행자가 누른 동작을 기다리게 하지 않습니다. 그사이 무언가 눌렀으면 결과를 버립니다.
     const read = Z ? ctx.peek : ctx.request;
     try { take(await (bots ? read("starcrew_bots", {}).catch(() => read("starcrew_view", {})) : read("starcrew_view", {}))); /* 그사이 리허설이 끝났으면 읽기만 */ failed = false; paint(); }
@@ -96,9 +96,10 @@
       case "GUIDE": return st.settings.practice === false ? "작전 짜기로" : "연습 문제로";
       case "RULES": return "1라운드 미션 소개";
       case "BRIEF": return "회의 시작";
-      case "MEET": return m.info ? "능력 시간으로" : m.id === "excuse" ? "변명 투표 시작" : "결과 공개";
-      case "SKILL": case "VOTE": return "결과 공개";
-      case "REVEAL": return st.practice ? "연습 끝내고 작전 짜기로" : more ? st.round + 1 + "라운드 미션 소개" : "시상으로";
+      case "MEET": return "능력 시간으로";
+      case "SKILL": return m.id === "excuse" ? "변명 투표 시작" : "결과 공개";
+      case "VOTE": return "결과 공개";
+      case "REVEAL": return E.waiting(st) ? "✨ 능력 사용하기" : st.practice ? "연습 끝내고 작전 짜기로" : more ? st.round + 1 + "라운드 미션 소개" : "시상으로";
       default: return st.award < list.length ? E.AWARD_NAMES[list[st.award]] + " 공개" : "끝";
     }
   }
@@ -123,25 +124,30 @@
   const fake = () => Z.people.some((p) => p.pid.startsWith("bot."));
   function drawHead(st, R) {
     const m = st.round && !["RESULTS"].includes(st.phase) ? E.missionNow(st) : null;
-    fill(ui.head, [Z.run, st.phase, st.round, st.plan, st.settings, st.timer, st.award, active(), Z.caseAnswer, R.hint, R.truth, Z.surveyed], () => {
+    fill(ui.head, [Z.run, st.phase, st.round, st.plan, st.settings, st.timer, st.award, active(), Z.caseAnswer, R.hint, R.truth, R.fire, Z.surveyed], () => {
       const timer = ["INTRO", "MEET", "SKILL", "VOTE"].includes(st.phase), paused = st.timer.left != null;
       return [
         Z.run === "rehearsal" ? h("div.sub.warn", h("b", "리허설 중"), " · " + (fake() ? "명단에 조가 2개보다 적어 가짜 참가자 108명으로 해요." : "명단의 " + Z.people.length + "명이 모두 입장한 것으로 해요.") + " 실제 게임의 별자리와 점수에는 영향이 없습니다. 끝나면 '설정 · 마무리'에서 리허설을 끝내 주세요.") : null,
         active() ? null : h("div.between.sub.warn", h("span", "지금 다른 프로그램이 진행 중이라 참가자에게 게임이 보이지 않아요."), btn(".coral", "모든 화면에 게임 띄우기", (b) => ctx.api("set_program", { program: "starcrew" }, b))),
         h("div.between", h("div", h("div.ca-phase", (m ? (st.practice ? "" : st.round + "/" + st.plan.length + " ") + m.icon + " " + m.name + " · " : "") + E.PHASES[st.phase] + (st.phase === "RESULTS" ? " " + st.award + "/" + E.awardList(st).length : "")),
-          h("div.sub", !m ? (st.phase === "LOBBY" && st.plan.includes("hundred") ? "우리 100명 설문 답 " + Z.surveyed + "명" : st.phase === "INTRO" ? "조별로 돌아가며 소개해요. 시간이 끝나도 저절로 넘어가지 않아요." : st.phase === "GUIDE" ? "발표 화면을 보며 능력과 점수를 설명해 주세요." : "") : st.practice ? "정답 " + (R.truth == null ? E.practiceOf(st).truth : R.truth) + "명 / 100명 · 진행자만 보세요. 연습의 답과 점수는 끝나면 모두 지워져요." : m.id === "hundred" ? "정답 " + (R.truth == null ? "은 회의를 시작할 때 정해져요 (설문 답 " + Z.surveyed + "명)" : R.truth + "명 / " + R.n + "명") + " · 진행자만 보세요" : Z.caseAnswer ? "정답: " + Z.caseAnswer + " · 진행자만 보세요" : m.rule), st.phase === "REVEAL" && R.results ? h("div.sub", "발표 화면에서 결과와 능력을 차례로 보여 줍니다. 약 " + Math.round(E.revealPlan(R.results, R.pace).end / 1000 + 2) + "초 걸리니, 순위가 나온 뒤에 넘겨 주세요.") : null),
+          h("div.sub", !m ? (st.phase === "LOBBY" && st.plan.includes("hundred") ? "우리 100명 설문 답 " + Z.surveyed + "명" : st.phase === "INTRO" ? "조별로 돌아가며 소개해요. 시간이 끝나도 저절로 넘어가지 않아요." : st.phase === "GUIDE" ? "발표 화면을 보며 능력과 점수를 설명해 주세요." : "") : st.practice ? "정답 " + (R.truth == null ? E.practiceOf(st).truth : R.truth) + "명 / 100명 · 진행자만 보세요. 연습의 답과 점수는 끝나면 모두 지워져요." : m.id === "hundred" ? "정답 " + (R.truth == null ? "은 회의를 시작할 때 정해져요 (설문 답 " + Z.surveyed + "명)" : R.truth + "명 / " + R.n + "명") + " · 진행자만 보세요" : Z.caseAnswer ? "정답: " + Z.caseAnswer + " · 진행자만 보세요" : m.rule), st.phase === "REVEAL" && R.results ? h("div.sub", E.waiting(st) ? "발표 화면에는 문제 점수까지만 나와 있어요. '능력 사용하기'를 누르면 능력 " + E.revealPlan(R.results).acts.length + "개가 차례로 나와요." : (shows(R) ? "능력 " + shows(R) + "개를 차례로 보여 주고 있어요. 약 " + Math.round(shows(R) * E.revealPlan(R.results, R.pace).each / 1000 + 2) + "초 걸려요. " : "이번 라운드에는 보여 줄 능력이 없어요. ") + "순위가 나온 뒤에 넘겨 주세요.") : null),
         timer ? h("div.ca-timer", { "data-timer": "1" }, clock(left())) : null),
         timer ? h("div.row-btns", btn(".ghost", paused ? "▶ 이어서" : "⏸ 일시정지", (b) => act("timer", { do: paused ? "resume" : "pause" }, b)), btn(".ghost", "+30초", (b) => act("timer", { do: "add" }, b)), btn(".ghost", "즉시 종료", (b) => act("timer", { do: "end" }, b)),
           m && m.id === "case" && st.phase === "MEET" ? btn(".ghost", R.hint ? "힌트 숨기기" : "💡 힌트 보여 주기", (b) => act("hint", {}, b)) : null) : null,
         h("div.ca-move", btn(".ghost", "← 이전 단계", async (b) => {
-          if (["MEET", "REVEAL"].includes(st.phase) && !(await ctx.ask(st.phase === "MEET" ? "미션 소개로 돌아가면 이번 라운드에 낸 답이 지워져요. 돌아갈까요?" : "결과를 취소하고 30초 동안 답을 고칠 수 있게 할까요?", "돌아가기"))) return;
+          const again = st.phase === "REVEAL" && R.fire && shows(R); // 능력을 보여 준 뒤라면 보여 주기 전으로만 돌아갑니다
+          if (["MEET", "REVEAL"].includes(st.phase) && !again && !(await ctx.ask(st.phase === "MEET" ? "미션 소개로 돌아가면 이번 라운드에 낸 답이 지워져요. 돌아갈까요?" : "결과를 취소하고 30초 동안 답을 고칠 수 있게 할까요?", "돌아가기"))) return;
           act("prev", {}, b);
         }, { disabled: st.phase === "LOBBY" }), st.practice ? btn(".ghost", "연습 건너뛰기", async (b) => { if (await ctx.ask("연습을 그만하고 작전 짜기로 넘어갈까요?", "건너뛰기")) act("skip", {}, b); }) : null, btn(".coral.ca-next", nextLabel(st) + " →", (b) => next(b), { disabled: st.phase === "RESULTS" && st.award >= E.awardList(st).length })),
       ];
     });
   }
+  const shows = (R) => E.revealPlan(R.results || []).acts.length;
   async function next(b) {
     const st = Z.state, R = st.r[st.round] || {};
+    if (st.phase === "REVEAL" && R.fire && shows(R) && Date.now() + offset < R.at + E.revealPlan(R.results, R.pace, R.at, R.fire).end) {
+      if (!(await ctx.ask("발표 화면에서 아직 능력을 보여 주고 있어요.\n그만 보고 넘어갈까요?", "넘어가기"))) return;
+    }
     if (st.phase === "LOBBY") {
       const none = Z.people.filter((p) => p.plays && !p.active).length;
       if (Z.run === "live" && none && !(await ctx.ask("아직 들어오지 않았거나 별자리를 고르지 않은 사람이 " + none + "명 있어요.\n그래도 시작할까요? (늦게 들어와도 다음 라운드부터 함께할 수 있어요)", "시작하기"))) return;
@@ -197,7 +203,7 @@
 
   // ── 미션 ──
   const pace = (st) => Math.round(Z.teams.length * 0.75) * (st.settings.pace || E.PACE); // 한 라운드에 네 조 가운데 세 조쯤은 능력이 나옵니다
-  const minutes = (st) => Math.round((690 + (st.settings.intro || 300) + (st.settings.practice === false ? 0 : 89 + pace(st) + Math.min(60, st.settings.meet) + st.settings.skill) + st.plan.reduce((a, id) => { const m = E.mission(id); return a + 89 + pace(st) + st.settings.meet + m.extra + (m.info ? st.settings.skill : 0) + (id === "excuse" ? st.settings.vote : 0); }, 0)) / 60);
+  const minutes = (st) => Math.round((690 + (st.settings.intro || 300) + (st.settings.practice === false ? 0 : 89 + pace(st) + Math.min(60, st.settings.meet) + st.settings.skill) + st.plan.reduce((a, id) => { const m = E.mission(id); return a + 89 + pace(st) + st.settings.meet + m.extra + st.settings.skill + (id === "excuse" ? st.settings.vote : 0); }, 0)) / 60);
   function drawPlan(st) {
     const save = (plan, b) => act("plan", { plan }, b, "미션 순서를 저장했어요"), done = E.played(st), off = E.MISSIONS.filter((m) => !st.plan.includes(m.id));
     fill(ui.order, [Z.teams.length, st.plan, st.round, st.phase, st.settings, st.practice], () => [h("h2", "미션 순서"), h("div.sub", st.plan.length + "라운드 · " + (st.settings.practice === false ? "" : "연습까지 ") + "약 " + minutes(st) + "분. 시간이 모자라면 미션을 빼세요. 라운드 수가 조원 수와 같으면 모두 딱 한 번씩 나가요. 라운드가 적으면 공동 출전자가 함께 나가고, 많으면 한 번 더 나가요."),
@@ -252,7 +258,7 @@
   }
 
   // ── 설정 · 마무리 ──
-  const KINDS = [["다른 조 지목 (능력 시간에 고름, 능력 시간이 없는 미션은 회의 중)", (f) => f.aim], ["엿보기 · 답 두 개 (숫자·선택을 겨루는 4개 미션에서만)", (f) => f.info], ["저절로 적용", (f) => !f.aim && !f.info && !f.own], ["직접 쓰기 (진행자가 말로 진행, 점수는 '점수 직접 고치기'로)", (f) => f.own]];
+  const KINDS = [["다른 조 지목 (능력 시간에 고름)", (f) => f.aim], ["엿보기 · 답 두 개 (숫자·선택을 겨루는 4개 미션에서만)", (f) => f.info], ["저절로 적용", (f) => !f.aim && !f.info && !f.own], ["직접 쓰기 (진행자가 말로 진행, 점수는 '점수 직접 고치기'로)", (f) => f.own]];
   function drawSkills(st) {
     fill(ui.skills, [st.skills], () => {
       const now = E.SIGNS.map((_, i) => E.skillOf(st.skills, i));
