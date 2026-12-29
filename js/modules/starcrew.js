@@ -477,7 +477,7 @@
       case "values": return [h("div.cs-q.small", "우리 출전자에게 중요한 순서는?"), chips(d.items.map((x) => ({ t: x }))), h("div.cs-text", "출전자는 힌트 금지! 맞은 순위 하나에 10점")];
       case "island": return [h("div.cs-q.small", "무인도에 가져갈 물건 3개는?"), chips(d.items.map((x) => ({ t: x }))), h("div.cs-text", "다른 조도 많이 고른 물건일수록 높은 점수")];
       case "excuse": return [h("div.cs-text.big", "이런! " + d.situation), h("div.cs-q", "‘" + d.words.join("’ + ‘") + "’"), h("div.cs-text", "두 단어를 모두 넣어 한 문장으로 변명하세요")];
-      case "cave": return [h("div.cs-q.small", "몇 층까지 내려갈까요?"), chips([1, 2, 3, 4, 5].map((x) => ({ t: x + "층", s: x * 10 + "점" }))), h("div.cs-text", "가장 깊이 내려간 조들은 모두 0점!")];
+      case "cave": return [h("div.cs-q.small", "몇 층까지 내려갈까요?"), chips([1, 2, 3, 4, 5].map((x) => ({ t: x + "층", s: x * 10 + "점" }))), h("div.cs-text", "가장 깊이 내려간 조들은 0점! 단, 5층에 간 조가 3곳 이하면 그 조들만 50점, 나머지는 0점")];
       case "case": return [h("div.cs-case", h("div", h("h3", "용의자"), ...d.people.map((x) => h("span", x))), h("div", h("h3", "들고 있던 물건"), ...d.items.map((x) => h("span", x))), h("div", h("h3", "건물"), ...d.floors.map((x, i) => h("span", i + 1 + "층 " + x)).reverse())),
         h("div.cs-text", d.hint ? "💡 힌트: " + d.hint : "다섯 층에 한 명씩, 물건도 하나씩! " + E.josa(d.snack, "이", "가") + " 사라진 층에 있던 사람이 범인입니다")];
       default: return [h("div.cs-pairs", ...d.groups.map((g) => h("div", g.map((x) => nameOf(pub, x)).join("  🤝  ")))), h("div.cs-text", "모두 나누기 30점씩 · 혼자 독차지 50점 · 둘 이상 독차지 0점")];
@@ -488,7 +488,8 @@
     switch (pub.mission) {
       case "hundred": return h("div.cs-q.small", "“" + d.question + "” ", h("em", s.truth + "명"), " / " + s.n + "명");
       case "lava": return chips(E.LAVA.map((x, i) => ({ t: x + "점", s: s.counts[i] >= s.limit ? s.counts[i] + "개 조 · 붕괴!" : s.counts[i] + "개 조", cls: s.counts[i] >= s.limit ? ".bad" : "" })));
-      case "cave": { const top = 4 - s.counts.slice().reverse().findIndex((x) => x > 0); return chips(s.counts.map((n, i) => ({ t: i + 1 + "층", s: n + "개 조" + (n && i === top ? " · 0점!" : ""), cls: n && i === top ? ".bad" : "" }))); }
+      case "cave": if (s.win) return chips(s.counts.map((n, i) => ({ t: i + 1 + "층", s: n + "개 조" + (!n ? "" : i === 4 ? " · 50점!" : " · 0점"), cls: !n ? "" : i === 4 ? ".hot" : ".bad" })));
+      { const top = 4 - s.counts.slice().reverse().findIndex((x) => x > 0); return chips(s.counts.map((n, i) => ({ t: i + 1 + "층", s: n + "개 조" + (n && i === top ? " · 0점!" : ""), cls: n && i === top ? ".bad" : "" }))); }
       case "island": { const top = Math.max(...s.counts); return chips(d.items.map((x, i) => ({ t: x, s: s.counts[i] + "개 조", cls: top && s.counts[i] === top ? ".hot" : "" }))); }
       case "case": return h("div.cs-q.small", "범인은 ", h("em", s.answer), " · 완벽히 맞힌 조 " + s.right + "곳");
       case "nego": return h("div.cs-q.small", "나누기 ", h("em", s.share + "개 조"), " · 독차지 ", h("em", s.steal + "개 조"));

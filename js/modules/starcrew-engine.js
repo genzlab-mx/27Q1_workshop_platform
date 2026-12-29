@@ -58,7 +58,7 @@
     { id: "values", icon: "💎", name: "출전자의 가치관 순위", info: false, extra: 0, ask: "우리 출전자에게 중요한 순서를 맞혀 보세요", rule: "순위가 맞은 것 하나에 10점, 최대 50점. 출전자의 힌트는 금지!", captain: "내 순위를 몰래 정하고, 힌트 없이 지켜봐요" },
     { id: "island", icon: "🏝️", name: "이상한 무인도", info: true, extra: 0, ask: "무인도에 가져갈 물건 3개를 고르세요", rule: "다른 조도 많이 고른 물건일수록 높은 점수! 최대 50점", captain: "의견을 모아 물건을 골라요" },
     { id: "excuse", icon: "🦆", name: "황당 변명 대회", info: false, extra: 0, ask: "두 단어를 모두 넣어 한 문장으로 변명하세요", rule: "다른 조에게 받은 표가 많을수록 높은 점수! 최대 50점", captain: "우리 조의 변명을 적어 제출해요" },
-    { id: "cave", icon: "🕳️", name: "욕심쟁이 동굴", info: true, extra: 0, ask: "몇 층까지 내려갈까요?", rule: "한 층에 10점! 단, 가장 깊이 내려간 조들은 모두 0점", captain: "의견을 모아 층을 골라요" },
+    { id: "cave", icon: "🕳️", name: "욕심쟁이 동굴", info: true, extra: 0, ask: "몇 층까지 내려갈까요?", rule: "한 층에 10점, 가장 깊이 내려간 조들은 0점! 단, 5층에 간 조가 3곳 이하면 그 조들만 50점, 나머지는 모두 0점", captain: "의견을 모아 층을 골라요" },
     { id: "case", icon: "🔎", name: "간식 실종 사건", info: false, extra: 120, ask: "단서를 말로 모아 범인과 장소를 찾으세요", rule: "범인 30점 + 장소 20점. 휴대폰은 보여 주지 말고 말로만!", captain: "추리를 정리해 범인을 지목해요" },
     { id: "nego", icon: "🤝", name: "비밀 협상", info: false, extra: 60, ask: "옆 조와 보물을 나눌까요, 독차지할까요?", rule: "모두 나누기 30점씩 · 혼자 독차지 50점 · 둘 이상 독차지면 0점", captain: "옆 조 출전자와 1분 협상하고 돌아와요" },
   ];
@@ -201,6 +201,8 @@
   const mates = (nos, no) => (groupsOf(nos).find((g) => g.includes(no)) || []).filter((x) => x !== no);
   function neighbor(nos, no) { const g = groupsOf(nos).find((x) => x.includes(no)) || [no]; return g.length > 1 ? g[(g.indexOf(no) + 1) % g.length] : null; }
 
+  // 동굴: 5층에 간 조가 1~3곳이면 그 조들만 50점이고 나머지는 모두 0점
+  const caveWin = (n) => n >= 1 && n <= 3;
   // subs {조: {v}}, x = { nos, truth, n, ranks {조: [순위]}, votes {조: 받은 표}, views {조: 보인 수}, answer {who, where} }
   function decide(id, no, a, subs, x) {
     if (!a) return 0;
@@ -210,6 +212,7 @@
       return off <= 3 ? 50 : off <= 6 ? 40 : off <= 10 ? 30 : off <= 15 ? 20 : off <= 25 ? 10 : 0;
     }
     if (id === "lava") return others.filter((v) => v === a.v).length + 1 >= lavaLimit(x.nos.length) ? 0 : LAVA[a.v - 1];
+    if (id === "cave" && caveWin(x.nos.filter((k) => (subs[k] && subs[k].v === 5) || (k === no && a.v === 5)).length)) return a.v === 5 ? 50 : 0;
     if (id === "cave") return a.v >= Math.max(a.v, ...others) ? 0 : a.v * 10;
     if (id === "island") {
       if (!others.length) return 0;
@@ -553,7 +556,7 @@
       .map((x) => ({ ...x, auto: isAuto(answerOf(G, st.round, x.no)), co: (capOf(G, st.round, x.no, 2) || {}).pid || null, text: id === "excuse" ? (subs[x.no] ? (votes[x.no] || 0) + "표" : "미제출") : id === "values" ? (subs[x.no] && ranks[x.no] ? x.dec / 10 + "개 일치" : ranks[x.no] ? "미제출" : "순위 없음") : answerText(id, subs[x.no], st.content) }));
     const count = (v) => Object.values(subs).filter((s) => (Array.isArray(s.v) ? s.v.includes(v) : s.v === v)).length;
     R.show = id === "hundred" ? { truth: R.truth, n: R.n } : id === "lava" ? { counts: LAVA.map((_, i) => count(i + 1)), limit: lavaLimit(R.nos.length) }
-      : id === "cave" ? { counts: [1, 2, 3, 4, 5].map(count) } : id === "island" ? { counts: st.content.island.items.map((_, i) => count(i)) }
+      : id === "cave" ? { counts: [1, 2, 3, 4, 5].map(count), win: caveWin(count(5)) } : id === "island" ? { counts: st.content.island.items.map((_, i) => count(i)) }
       : id === "case" ? { answer: answerText("case", { v: [answer.who, answer.where] }, st.content), right: Object.values(subs).filter((s) => s.v[0] === answer.who && s.v[1] === answer.where).length }
       : id === "nego" ? { steal: count("steal"), share: count("share") }
       : id === "excuse" ? { lines: Object.keys(R.lines || {}).map(Number).filter((no) => !(R.hidden || []).includes(no)).map((no) => ({ team: teamName(G, no), text: R.lines[no], votes: votes[no] || 0, score: R.results.find((x) => x.no === no).dec })).sort((a, b) => b.score - a.score || b.votes - a.votes).slice(0, 3) } : {};

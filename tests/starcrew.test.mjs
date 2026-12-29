@@ -34,7 +34,16 @@ test("용암 다리: 4개 조가 몰리면 무너진다(13개 조)", () => {
   assert.equal(E.lavaLimit(13), 4);
   assert.deepEqual(score("lava", [5, 5, 5, 5, 4, 4, 4, 3, 2, 1, 1, null, null]), [0, 0, 0, 0, 40, 40, 40, 30, 20, 10, 10, 0, 0]);
 });
-test("욕심쟁이 동굴: 가장 깊은 조들은 0점", () => assert.deepEqual(score("cave", [5, 5, 4, 1, null]), [0, 0, 40, 10, 0]));
+test("욕심쟁이 동굴: 5층이 3곳 이하면 그 조들만 50점, 아니면 가장 깊은 조들이 0점", () => {
+  assert.deepEqual(score("cave", [5, 4, 4, 1, null]), [50, 0, 0, 0, 0]);
+  assert.deepEqual(score("cave", [5, 5, 5, 4, 1, null]), [50, 50, 50, 0, 0, 0]);
+  assert.deepEqual(score("cave", [5, 5, 5, 5, 4, 1, null]), [0, 0, 0, 0, 40, 10, 0]);
+  assert.deepEqual(score("cave", [4, 4, 3, 1, null]), [0, 0, 30, 10, 0]); // 5층에 아무도 없으면
+  const alt = (list, a) => { const s = V(list); return E.decide("cave", 1, { v: a }, s, { nos: nos(list.length) }); }; // 1조의 두 번째 답
+  assert.equal(alt([3, 5, 5, 1], 5), 50); assert.equal(alt([3, 5, 5, 5], 5), 0); assert.equal(alt([5, 5, 5, 5], 3), 30); assert.equal(alt([5, 5, 5], 3), 0);
+  const G = game([6, 6, 6, 6, 6], ["cave"]); until(G, "MEET"); [5, 5, 5, 4, 2].forEach((x, i) => go(G, "answer", { team_no: i + 1, text: String(x) })); until(G, "REVEAL");
+  assert.deepEqual(E.publicState(G).show, { counts: [0, 1, 0, 1, 3], win: true }); assert.deepEqual(E.publicState(G).results.map((r) => r.dec), [50, 50, 50, 0, 0]);
+});
 test("무인도: 다른 조가 많이 고를수록 높다", () => {
   const s = score("island", [[0, 1, 2], [0, 1, 2], [0, 1, 2], [3, 4, 5]]);
   assert.equal(s[3], 0); assert.ok(s[0] > 0 && s.every((x) => x <= 50));
@@ -48,11 +57,11 @@ test("협상: 짝과 마지막 세 조", () => {
   assert.deepEqual(score("nego", ["share", "share", "steal", "share"]), [30, 30, 50, 0]);
   assert.deepEqual(score("nego", ["steal", "steal", "steal", "share", "share"]), [0, 0, 50, 0, 0]);
 });
-// fx: 조마다의 능력 {조: [효과, 점수]}, dec: 조마다의 문제 점수(동굴 층 또는 용암 다리로 만듦)
-const fight = (fx, list, { aims = {}, last = {}, alts = {}, id = "cave", turn = 0 } = {}) => {
+// fx: 조마다의 능력 {조: [효과, 점수]}, list: 조마다의 문제 점수 ÷ 10 (5는 0점, null은 미제출). 순위 맞히기로 그 점수를 만듭니다
+const fight = (fx, list, { aims = {}, last = {}, alts = {}, id = "values", turn = 0 } = {}) => {
   const skills = E.SKILLS.map((s) => ({ ...s })), caps = {};
   nos(list.length).forEach((no) => { const [f, v] = fx[no] || ["custom", null]; skills[no] = { fx: f, name: "시험", v: v || null, text: "" }; caps[no] = { pid: "p" + no, sign: no }; });
-  return E.settle({ id, nos: nos(list.length), caps, subs: V(list), alts, last, aims, skills, turn, x: {} });
+  return E.settle({ id, nos: nos(list.length), caps, subs: id === "values" ? V(list.map((k) => (k == null ? null : [0, 1, 2, 3, 4].map((i) => (i < k % 5 ? i : -1))))) : V(list), alts, last, aims, skills, turn, x: { ranks: Object.fromEntries(nos(list.length).map((no) => [no, [0, 1, 2, 3, 4]])) } });
 };
 test("답을 내지 않은 조는 자동으로 고르고, 끄면 미제출로 둔다", () => {
   for (const id of ["hundred", "lava", "values", "island", "nego", "cave", "case", "excuse"]) for (const on of [true, false]) {
@@ -150,7 +159,7 @@ test("저절로 적용되는 능력", () => {
   assert.equal(one("plus", 10, [3, 5], baton).skill, 25); assert.equal(one("plus", 10, [5, 3], baton).skill, 0);
   assert.equal(E.skillOf([{ fx: "없어진 효과" }], 0).fx, "duel");
   assert.match(E.skillOf([{ fx: "baton", name: "큰 그림", v: null }], 0).text, /\+15/); // 점수 없이 저장된 예전 능력
-  assert.equal(one("alt", null, [5, 4], { alts: { 1: { v: 3 } } }).dec, 30); assert.equal(one("plus", 10, [5, 4], { alts: { 1: { v: 3 } } }).dec, 0);
+  assert.equal(one("alt", null, [4, 4], { id: "cave", alts: { 1: { v: 3 } } }).dec, 30); assert.equal(one("plus", 10, [4, 4], { id: "cave", alts: { 1: { v: 3 } } }).dec, 0);
 });
 test("능력 고치기: 확인하고, 다음 라운드부터 적용하고, 다시 시작해도 남는다", () => {
   const G = game([8, 8, 8]), list = E.SKILLS.map((s) => ({ ...s })); list[0] = { fx: "steal", name: "낚아채기", v: 25, text: null };
@@ -273,7 +282,7 @@ test("모든 미션에 능력 시간이 있고, 변명 대회는 그다음에 �
 });
 test("결과 공개: 진행자가 눌러야 능력이 발동되고, 이전 단계로 다시 보여 줄 수 있다", () => {
   const G = game([6, 6, 6], ["cave", "lava"]); G.state.skills = G.state.skills.map(() => ({ fx: "plus", name: "시험", v: 10, text: null }));
-  until(G, "MEET"); [["1", "2"], ["2", "3"], ["3", "5"]].forEach(([t, x]) => go(G, "answer", { team_no: Number(t), text: x })); until(G, "REVEAL");
+  until(G, "MEET"); [["1", "2"], ["2", "3"], ["3", "4"]].forEach(([t, x]) => go(G, "answer", { team_no: Number(t), text: x })); until(G, "REVEAL");
   let pub = E.publicState(G); const plan = () => E.revealPlan(pub.results, pub.pace, pub.at, pub.fire);
   assert.equal(pub.fire, null); assert.ok(E.waiting(G.state)); assert.equal(plan().begin, Infinity); assert.equal(plan().end, Infinity);
   E.act(G, "next", {}, 21000); pub = E.publicState(G); assert.deepEqual([pub.phase, pub.round, pub.fire], ["REVEAL", 1, 21000]); assert.equal(plan().begin, 20600); assert.equal(plan().end, 20600 + 2 * 3000);
