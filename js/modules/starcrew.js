@@ -165,8 +165,8 @@
   // 연습 때만 보이는 도움말 [발표 화면, 휴대폰]
   const COACH = {
     BRIEF: ["조원 한 명이 휴대폰에서 “이번 출전자는 나!”를 눌러 보세요", "조에서 한 명만 ‘이번 출전자는 나!’를 눌러 보세요. 출전자의 별자리 능력을 쓰게 돼요."],
-    MEET: ["함께 의논하고, 출전자가 휴대폰으로 답을 내요. ◎ 지목 능력은 지금 상대 조를 골라요", "조원과 의논해서 출전자가 숫자를 제출해요. 출전자의 능력이 ◎ 지목이면 지금 상대 조도 골라 보세요."],
-    SKILL: ["💡 정보 능력은 지금 써요. 다른 조는 답만 한 번 더 확인해요", "출전자의 능력이 💡 정보면 지금 써 보세요. 답도 마지막으로 한 번 고칠 수 있어요."],
+    MEET: ["지금은 문제만! 함께 의논하고, 출전자가 휴대폰으로 답을 내요", "조원과 의논해서 출전자가 숫자를 제출해요. 능력은 다음 ‘능력 시간’에 써요."],
+    SKILL: ["이제 능력! ◎ 지목은 상대 조를 고르고, 💡 정보는 힌트를 봐요. ⚡ 자동은 저절로 적용돼요", "이제 출전자가 능력을 써요. ◎ 지목은 상대 조를 고르고, 💡 정보는 힌트를 봐요. ⚡ 자동은 저절로 적용돼요. 답도 마지막으로 고칠 수 있어요."],
     REVEAL: ["문제 점수 + 능력 점수 = 라운드 점수. 연습 점수는 지우고 0점부터 시작해요!", "문제 점수와 능력 점수를 더한 것이 라운드 점수예요. 연습 점수는 지우고, 본게임은 0점부터 시작해요."],
   };
 
@@ -227,7 +227,7 @@
   const timerRow = (pub, label) => h("div.c-timer", h("span", label), h("b", { "data-timer": "1" }, clock(remain(pub))), pub.left != null ? h("em", "일시정지") : null);
 
   // 능력의 종류 [짧은 이름, 설명]
-  const KIND = (k) => k.own ? ["진행자 확인", "진행자가 확인하고 점수를 더해 줘요."] : k.aim ? ["◎ 지목", "회의하는 동안 다른 조 하나를 지목해서 써요."] : k.info ? ["💡 정보", "점수 대신 힌트를 얻어 답을 고칠 수 있어요. 숫자·선택을 겨루는 미션에서만 써요."] : ["⚡ 자동", "조건이 맞으면 저절로 적용돼요."];
+  const KIND = (k) => k.own ? ["진행자 확인", "진행자가 확인하고 점수를 더해 줘요."] : k.aim ? ["◎ 지목", "능력 시간에 다른 조 하나를 지목해서 써요. 능력 시간이 없는 미션에서는 회의하면서 골라요."] : k.info ? ["💡 정보", "점수 대신 힌트를 얻어 답을 고칠 수 있어요. 숫자·선택을 겨루는 미션에서만 써요."] : ["⚡ 자동", "조건이 맞으면 저절로 적용돼요."];
   // 자기소개: 내 별자리의 키워드 세 개
   const introCard = (me) => box(face(me.sign, ".mid"), h("div.c-title", E.SIGNS[me.sign].name + "는\n" + E.SIGNS[me.sign].title), h("div.c-traits", ...E.TRAITS[me.sign].map((w) => h("b", w))), h("p.c-sub", "나와 맞는 키워드인지, 사례를 들어 소개해 주세요."));
   const SCENES = {
@@ -369,7 +369,7 @@
     return box(h("div.c-round", "협상 상대"), h("div.c-title", g.join(" · ") || "없음"), h("div.c-pay", h("div", h("b", "모두 나누기"), h("span", "30점씩")), h("div", h("b", "한 조만 독차지"), h("span", "그 조 50점, 나머지 0점")), h("div", h("b", "둘 이상 독차지"), h("span", "모두 0점"))),
       h("p.c-sub", "먼저 조원끼리 작전을 짜고, 출전자끼리 만나 1분 협상한 뒤 조로 돌아와 결정하세요. 약속은 지켜도, 깨도 됩니다!"));
   }
-  // 다른 조를 지목하는 능력. 회의하는 동안 몇 번이든 바꿀 수 있습니다.
+  // 다른 조를 지목하는 능력. 마감 전까지 몇 번이든 바꿀 수 있습니다.
   const aimed = (pub, me) => (me.aim == null ? null : nameOf(pub, me.aim));
   const skillHead = (cap, s) => h("div.c-mini", face(cap.sign), h("div", h("b", "능력 · " + s.name), h("span", s.text)));
   function aimBox(p, pub, me, is, cap, s) {
@@ -378,8 +378,10 @@
     return box(skillHead(cap, s), h("div.c-tags.btns", ...pub.playing.filter((x) => x !== me.team_no).map((x) => h("button", { type: "button", disabled: p.busy, "aria-pressed": String(me.aim === x), onclick: () => act(p, pub, "skill", { p_team: x, p_a: null, p_b: null }) }, nameOf(pub, x)))),
       h("div.c-state" + (who ? ".on" : ""), who ? "◎ " + who + " 지목 완료 (마감 전까지 바꿀 수 있어요)" : "지목할 조를 눌러 주세요. 안 누르면 능력을 못 써요!"));
   }
+  // 회의 시간: 능력 시간이 따로 있는 미션에서는 문제만 풉니다. 없는 미션(가치관 · 변명 · 사건 · 협상)에서만 회의하면서 능력을 씁니다.
   function meetSkill(p, pub, me, is, cap) {
     const s = skill(cap.sign);
+    if (missionOf(pub).info) return pub.practice ? null : h("p.c-sub.center", "지금은 문제만 풀어요. 능력은 다음 ‘능력 시간’에 써요!");
     return s.aim ? aimBox(p, pub, me, is, cap, s) : s.own ? box(skillHead(cap, s)) : null;
   }
   function skillBox(p, pub, me, is, m, cap) {
@@ -561,7 +563,7 @@
     GUIDE: () => [h("div.cs-title.mid", "출전자의 별자리 능력으로 점수가 바뀌어요"),
       h("div.cs-sumrow", h("span", h("b", "문제 점수"), " 최대 50점"), h("i", "+"), h("span", h("b", "능력 점수"), " 출전자의 능력"), h("i", "="), h("span", h("b", "라운드 점수"), " 예) 30 + 10 = 40점")),
       h("div.cs-skills", ...E.SIGNS.map((s, i) => { const k = skill(i); return h("div", face(i), h("div", h("small", s.name + " · " + KIND(k)[0]), h("b", k.name)), h("p", k.text), k.gain ? h("em", k.gain) : null); })),
-      h("div.cs-kinds", h("span", h("b", "◎ 지목"), " 회의 중 다른 조를 골라요"), h("span", h("b", "💡 정보"), " 힌트를 보고 답을 고쳐요"), h("span", h("b", "⚡ 자동"), " 조건이 맞으면 저절로"), h("span", "점수를 빼앗겨도 0점 아래로는 안 내려가요"))],
+      h("div.cs-kinds", h("span", h("b", "◎ 지목"), " 다른 조를 골라서 써요"), h("span", h("b", "💡 정보"), " 힌트를 보고 답을 고쳐요"), h("span", h("b", "⚡ 자동"), " 조건이 맞으면 저절로"), h("span", "점수를 빼앗겨도 0점 아래로는 안 내려가요"))],
     RULES: (v, pub) => [h("div.cs-title.mid", "누가 어떤 미션에 나갈까요?"), h("div.cs-board", { style: "--cols:" + (pub.plan.length < 4 ? pub.plan.length : Math.ceil(pub.plan.length / 2)) }, ...pub.plan.map((id, i) => { const m = E.mission(id); return h("div", h("i", String(i + 1)), h("span", m.icon), h("b", m.name)); })),
       h("div.cs-sumrow", h("span", h("b", "문제 점수"), " 최대 50점"), h("i", "+"), h("span", h("b", "능력 점수"), " 출전자의 별자리 능력")),
       h("div.cs-text", "라운드마다 한 명이 출전자로! 모두 한 번씩 나갑니다")],

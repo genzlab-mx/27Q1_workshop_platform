@@ -252,7 +252,7 @@
   }
 
   // ── 설정 · 마무리 ──
-  const KINDS = [["다른 조 지목 (회의하면서 고름)", (f) => f.aim], ["엿보기 · 답 두 개 (숫자·선택을 겨루는 4개 미션에서만)", (f) => f.info], ["저절로 적용", (f) => !f.aim && !f.info && !f.own], ["직접 쓰기 (진행자가 말로 진행, 점수는 '점수 직접 고치기'로)", (f) => f.own]];
+  const KINDS = [["다른 조 지목 (능력 시간에 고름, 능력 시간이 없는 미션은 회의 중)", (f) => f.aim], ["엿보기 · 답 두 개 (숫자·선택을 겨루는 4개 미션에서만)", (f) => f.info], ["저절로 적용", (f) => !f.aim && !f.info && !f.own], ["직접 쓰기 (진행자가 말로 진행, 점수는 '점수 직접 고치기'로)", (f) => f.own]];
   function drawSkills(st) {
     fill(ui.skills, [st.skills], () => {
       const now = E.SIGNS.map((_, i) => E.skillOf(st.skills, i));

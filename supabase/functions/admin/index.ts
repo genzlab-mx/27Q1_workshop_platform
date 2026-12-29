@@ -435,7 +435,7 @@ Deno.serve(async (req) => {
   // 자기소개에 쓰는 성격 키워드. '나와 맞다, 아니다'를 이야기하기 좋게 장점과 애교 있는 약점을 섞었습니다.
   const TRAITS = [["추진력", "솔직함", "급한 성격"], ["꾸준함", "느긋함", "황소고집"], ["말솜씨", "호기심", "변덕"], ["다정함", "깊은 정", "걱정 많음"], ["자신감", "의리", "칭찬에 약함"], ["꼼꼼함", "계획적", "완벽주의"],
     ["공평함", "사교성", "결정이 어려움"], ["집중력", "예리한 직감", "비밀이 많음"], ["긍정적", "자유로움", "즉흥적"], ["책임감", "현실적", "일 욕심"], ["독창성", "독립심", "엉뚱함"], ["공감 잘함", "상상력", "눈물 많음"]];
-  // 능력 목록. gain: 점수가 어떻게 바뀌는지 짧게 / aim: 회의하면서 다른 조 하나를 지목 / info: 다른 조와 겨루는 미션(info)의 능력 시간에만 / 나머지는 저절로
+  // 능력 목록. gain: 점수가 어떻게 바뀌는지 짧게 / aim: 다른 조 하나를 지목(능력 시간에, 능력 시간이 없는 미션은 회의하면서) / info: 다른 조와 겨루는 미션(info)의 능력 시간에만 / 나머지는 저절로
   //   foe: 상대가 점수를 잃을 때 철벽에 막힙니다   v: 점수를 정할 수 있는 능력의 처음 값
   const FX = {
     duel: { name: "결투", gain: (v) => "±" + v + "점", aim: true, foe: true, v: 10, text: (v) => "지목한 조와 점수 대결! 이기면 " + v + "점을 빼앗고, 지면 " + v + "점을 내줘요" },
@@ -1173,6 +1173,8 @@ Deno.serve(async (req) => {
     const st = G.state, R = cur(st), some = (list, n) => shuffle(list).slice(0, n);
     if (G.run !== "rehearsal") fail("리허설에서만 쓸 수 있어요");
     const people = active(G), human = (no) => people.some((p) => p.team_no === no && p.joined);
+    // 지목할 수 있는데 아직 하지 않은 조
+    const aims = (no) => { const c = capOf(G, st.round, no), p = c && people.find((x) => x.pid === c.pid), a = answerOf(G, st.round, no); return !!p && R.nos.length > 1 && skillOf(R.skills, p.sign).aim && !(a && a.aim != null); };
     if (["LOBBY", "INTRO", "GUIDE", "RULES"].includes(st.phase)) some(people.filter((p) => !p.joined && !p.survey), 40).forEach((p) => doing(G, ops, { op: "survey", pid: p.pid, survey: [Math.random() < 0.6, Math.random() < 0.4, Math.random() < 0.5] }));
     else if (st.phase === "BRIEF") some(teamNos(G).filter((no) => !capOf(G, st.round, no) && !human(no)), 4).forEach((no) => {
       const list = eligible(G, no);
@@ -1185,10 +1187,12 @@ Deno.serve(async (req) => {
         if (!cap.joined && !(a && a.rank)) return doing(G, ops, { op: "rank", round: st.round, team_no: no, rank: shuffle([0, 1, 2, 3, 4]) });
         if (people.some((p) => p.team_no === no && p.joined && p !== cap)) return; // 사람이 맡은 조원이 답합니다
       } else if (cap.joined) return;
-      if (skillOf(R.skills, cap.sign).aim && !(a && a.aim != null) && R.nos.length > 1) doing(G, ops, { op: "aim", round: st.round, team_no: no, aim: pickOne(R.nos.filter((x) => x !== no)) });
+      if (!missionNow(st).info && aims(no)) doing(G, ops, { op: "aim", round: st.round, team_no: no, aim: pickOne(R.nos.filter((x) => x !== no)) });
       const data = a && a.data ? null : botAnswer(G, no);
       if (data) doing(G, ops, { op: "answer", round: st.round, team_no: no, data, pid: cap.pid });
     });
+    else if (st.phase === "SKILL" && st.timer.left == null && st.timer.ends > now) some(R.nos.filter((no) => aims(no) && !people.some((p) => p.joined && p.pid === capOf(G, st.round, no).pid)), 6).forEach((no) =>
+      doing(G, ops, { op: "aim", round: st.round, team_no: no, aim: pickOne(R.nos.filter((x) => x !== no)) }));
     else if (st.phase === "VOTE") some(people.filter((p) => !p.joined && (R.ballots[p.pid] || []).length && !G.votes.some((v) => v.round === st.round && v.pid === p.pid)), 30).forEach((p) => doing(G, ops, { op: "vote", round: st.round, pid: p.pid, team_no: pickOne(R.ballots[p.pid]) }));
   }
 

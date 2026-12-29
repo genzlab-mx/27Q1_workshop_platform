@@ -263,6 +263,15 @@ test("연습 문제: 본게임처럼 풀고, 끝나면 답과 점수와 출전 �
   go(G, "prev"); assert.equal(G.state.phase, "RULES"); go(G, "prev"); assert.equal(G.state.phase, "GUIDE");
   until(G, "RESULTS"); assert.equal(E.resultTable(G)[1].filter((x) => x === "우리 100명").length, 1);
 });
+test("리허설: 능력 시간이 있는 미션은 회의 중에 지목하지 않고 능력 시간에 지목한다", () => {
+  for (const [plan, info] of [["hundred", true], ["lava", true], ["nego", false]]) {
+    const G = E.rehearse(game([6, 6, 6, 6, 6, 6]), null); G.state.settings.practice = info && plan === "hundred"; G.state.plan = [plan];
+    G.state.skills = G.state.skills.map(() => ({ fx: "steal", name: "시험", v: 10, text: null }));
+    for (let k = 0; k < 8; k++) go(G, "bots"); until(G, "MEET"); for (let k = 0; k < 20; k++) go(G, "bots");
+    assert.equal(G.answers.filter((a) => a.data).length, 6); assert.equal(G.answers.filter((a) => a.aim != null).length, info ? 0 : 6);
+    if (info) { go(G, "next"); for (let k = 0; k < 9; k++) go(G, "bots"); assert.equal(G.answers.filter((a) => a.aim != null).length, 6); }
+  }
+});
 test("연습 문제: 건너뛰기, 되돌아가기, 처음부터, 끄기", () => {
   for (const at of ["BRIEF", "MEET", "SKILL", "REVEAL"]) {
     const G = game(); G.state.settings.practice = true; until(G, at); assert.ok(G.state.practice);
