@@ -325,14 +325,16 @@
       h("button.c-gold", { type: "button", disabled: p.busy || (!text && (done || !full(v))), onclick: () => {
         const x = slot in p.form ? p.form[slot] : v;
         if (!full(x)) return p.ctx.toast(m.id === "excuse" ? "두 단어를 모두 넣어 한 문장으로 적어 주세요" : m.id === "hundred" ? "0~" + pub.data.n + " 사이 숫자를 적어 주세요" : "답을 골라 주세요");
-        act(p, pub, "answer", { p_data: { v: x }, p_alt: !!alt }, () => { delete p.form[slot]; });
+        act(p, pub, "answer", { p_data: { v: x }, p_alt: !!alt }, () => { delete p.form[slot]; if (!alt && pub.phase === "SKILL") p.form.own = true; });
       } }, p.busy ? "보내는 중…" : done ? "✓ 제출 완료" : saved ? "바꿔서 다시 제출" : "제출하기"),
-      saved ? h("p.c-sub", ((pub.auto || []).includes(me.team_no) ? "🎲 회의 때 답을 내지 않아 무작위로 골랐어요.\n" : "") + "제출한 답: " + E.answerText(m.id, saved, contentOf(pub)) + "\n마감 전까지 바꿀 수 있어요.") : null);
+      saved ? h("p.c-sub", (picked(me, pub) ? "🎲 회의 때 답을 내지 않아 무작위로 골랐어요.\n" : "") + "제출한 답: " + E.answerText(m.id, saved, contentOf(pub)) + "\n마감 전까지 바꿀 수 있어요.") : null);
   }
+  // 자동으로 고른 답인가. 능력 시간에 직접 고쳐 냈으면 아닙니다
+  const picked = (me, pub) => (pub.auto || []).includes(me.team_no) && !P.form.own;
   // 화면에 받은 문제로 답을 글로 바꿉니다
   const contentOf = (pub) => ({ values: pub.data, island: pub.data, case: { pick: Math.max(0, E.CASES.findIndex((c) => c.title === pub.data.title)) } });
   const waitBox = (p, pub, me, m, note) => box(...[].concat(question(pub, m) || []), m.id === "island" ? h("div.c-tags", ...pub.data.items.map((x) => h("span", x))) : null, h("div.c-state" + (me.sent ? ".on" : ""), me.sent ? "● 제출 완료" + (me.answer ? ": " + E.answerText(m.id, me.answer, contentOf(pub)) : "") : "○ 아직 제출하지 않았어요"), h("p.c-sub", note + (pub.autoOn && !me.sent ? "\n시간 안에 내지 않으면 무작위로 정해져요." : "")));
-  const over = (me, pub, m) => say("시간이 다 됐어요", (pub.auto || []).includes(me.team_no) ? "답을 내지 않아서 무작위로 골랐어요. 🎲" + (me.answer ? "\n" + E.answerText(m.id, me.answer, contentOf(pub)) : "") : me.answer ? "우리 조 답: " + E.answerText(m.id, me.answer, contentOf(pub)) : me.sent ? "우리 조 답을 냈어요." : pub.autoOn ? "답을 내지 않아서\n무작위로 골라 드려요. 🎲" : "제출한 답이 없어요.");
+  const over = (me, pub, m) => say("시간이 다 됐어요", picked(me, pub) ? "답을 내지 않아서 무작위로 골랐어요. 🎲" + (me.answer ? "\n" + E.answerText(m.id, me.answer, contentOf(pub)) : "") : me.answer ? "우리 조 답: " + E.answerText(m.id, me.answer, contentOf(pub)) : me.sent ? "우리 조 답을 냈어요." : pub.autoOn ? "답을 내지 않아서\n무작위로 골라 드려요. 🎲" : "제출한 답이 없어요.");
 
   const PLAY = {
     basic(p, pub, me, is, m) {

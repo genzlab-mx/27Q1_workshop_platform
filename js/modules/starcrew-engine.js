@@ -553,7 +553,7 @@
     });
     const answer = id === "case" ? caseAnswer(st.content.case.pick) : null;
     R.results = settle({ id, nos: R.nos, caps, subs, alts, last, skills: R.skills, aims, turn: st.round - 1, name: (no) => teamName(G, no), x: { truth: R.truth, n: R.n, ranks, votes, views, answer } })
-      .map((x) => ({ ...x, auto: isAuto(answerOf(G, st.round, x.no)), co: (capOf(G, st.round, x.no, 2) || {}).pid || null, text: id === "excuse" ? (subs[x.no] ? (votes[x.no] || 0) + "표" : "미제출") : id === "values" ? (subs[x.no] && ranks[x.no] ? x.dec / 10 + "개 일치" : ranks[x.no] ? "미제출" : "순위 없음") : answerText(id, subs[x.no], st.content) }));
+      .map((x) => ({ ...x, auto: isAuto(answerOf(G, st.round, x.no)), co: (capOf(G, st.round, x.no, 2) || {}).pid || null, text: id === "excuse" ? (subs[x.no] ? (votes[x.no] || 0) + "표" : "미제출") : id === "values" ? (subs[x.no] && ranks[x.no] ? x.dec / 10 + "개 일치" : ranks[x.no] ? "미제출" : "순위 없음") : answerText(id, x.alt ? alts[x.no] : subs[x.no], st.content) }));
     const count = (v) => Object.values(subs).filter((s) => (Array.isArray(s.v) ? s.v.includes(v) : s.v === v)).length;
     R.show = id === "hundred" ? { truth: R.truth, n: R.n } : id === "lava" ? { counts: LAVA.map((_, i) => count(i + 1)), limit: lavaLimit(R.nos.length) }
       : id === "cave" ? { counts: [1, 2, 3, 4, 5].map(count), win: caveWin(count(5)) } : id === "island" ? { counts: st.content.island.items.map((_, i) => count(i)) }

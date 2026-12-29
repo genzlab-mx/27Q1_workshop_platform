@@ -367,7 +367,22 @@ async function starcrew({ db, body, session }: Ctx, name: string): Promise<Row> 
     const G = await load(name === "signs" ? "live" : null);
     if (name === "results") return { table: E.resultTable(G) };
     if (name === "view") return { session: G.fresh ? await save(G, []) : session, starcrew: E.adminView(G) };
+    const before = name === "next" && ["SKILL", "VOTE"].includes(G.state.phase) ? structuredClone(G.state) : null;
     const { ops, quiet } = E.act(G, name, body, G.now);
+    if (before) {
+      // 결과를 계산하는 사이에 받은 제출·투표가 빠지지 않게, 마감한 뒤 다시 읽어 달라졌으면 다시 계산합니다
+      const entries = (g: Row) => JSON.stringify([
+        g.answers.filter((a: Row) => a.round === before.round).sort((a: Row, b: Row) => a.team_no - b.team_no).map((a: Row) => [a.team_no, a.data?.v, a.alt?.v, a.rank, a.aim, a.pid]),
+        g.votes.filter((v: Row) => v.round === before.round).map((v: Row) => v.pid + ":" + v.team_no).sort(),
+      ]);
+      const first = await save(G, ops);
+      const late = await load(G.run);
+      // 저장은 끝났으니, 그 사이에 진행자가 또 넘겼다면 그대로 둡니다
+      if (late.rev !== G.rev + 1 || entries(late) === entries(G)) return { session: first, starcrew: E.adminView(G), saved: ops.length };
+      late.state = { ...before, tick: late.state.tick };
+      const again = E.act(late, name, body, late.now);
+      return { session: await save(late, again.ops), starcrew: E.adminView(late), saved: again.ops.length };
+    }
     return { session: await save(G, ops, quiet), starcrew: E.adminView(name === "signs" ? await load(null) : G), saved: ops.length };
   } catch (e) {
     throw e instanceof Error && e.name === "StarcrewError" ? new UserError(e.message) : e;
@@ -968,7 +983,7 @@ Deno.serve(async (req) => {
     });
     const answer = id === "case" ? caseAnswer(st.content.case.pick) : null;
     R.results = settle({ id, nos: R.nos, caps, subs, alts, last, skills: R.skills, aims, turn: st.round - 1, name: (no) => teamName(G, no), x: { truth: R.truth, n: R.n, ranks, votes, views, answer } })
-      .map((x) => ({ ...x, auto: isAuto(answerOf(G, st.round, x.no)), co: (capOf(G, st.round, x.no, 2) || {}).pid || null, text: id === "excuse" ? (subs[x.no] ? (votes[x.no] || 0) + "표" : "미제출") : id === "values" ? (subs[x.no] && ranks[x.no] ? x.dec / 10 + "개 일치" : ranks[x.no] ? "미제출" : "순위 없음") : answerText(id, subs[x.no], st.content) }));
+      .map((x) => ({ ...x, auto: isAuto(answerOf(G, st.round, x.no)), co: (capOf(G, st.round, x.no, 2) || {}).pid || null, text: id === "excuse" ? (subs[x.no] ? (votes[x.no] || 0) + "표" : "미제출") : id === "values" ? (subs[x.no] && ranks[x.no] ? x.dec / 10 + "개 일치" : ranks[x.no] ? "미제출" : "순위 없음") : answerText(id, x.alt ? alts[x.no] : subs[x.no], st.content) }));
     const count = (v) => Object.values(subs).filter((s) => (Array.isArray(s.v) ? s.v.includes(v) : s.v === v)).length;
     R.show = id === "hundred" ? { truth: R.truth, n: R.n } : id === "lava" ? { counts: LAVA.map((_, i) => count(i + 1)), limit: lavaLimit(R.nos.length) }
       : id === "cave" ? { counts: [1, 2, 3, 4, 5].map(count), win: caveWin(count(5)) } : id === "island" ? { counts: st.content.island.items.map((_, i) => count(i)) }
