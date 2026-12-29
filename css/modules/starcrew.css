@@ -116,6 +116,9 @@
 .m-starcrew .c-memo > div { display: grid; grid-template-columns: minmax(0, 0.9fr) 1fr 1fr; align-items: center; gap: 6px; font-size: 14px; }
 .m-starcrew .c-memo span { font-size: 13px; color: var(--dim); }
 .m-starcrew .c-memo select { width: 100%; height: 48px; padding: 0 6px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.24); background: #1b1b1b; color: #ECECEF; font-size: 16px; }
+.m-starcrew .c-stick { position: sticky; top: 0; z-index: 5; margin: 0 -22px; padding: 10px 22px; background: linear-gradient(#0b0903 85%, transparent); }
+.m-starcrew .c-stick .c-state { margin-top: 6px; }
+.m-starcrew .c-lines.wait button { cursor: default; }
 .m-starcrew .c-lines { display: flex; flex-direction: column; gap: 10px; width: 100%; }
 .m-starcrew .c-lines button { min-height: 72px; padding: 14px 16px; border-radius: 20px; border: 2px solid rgba(255, 255, 255, 0.2); background: rgba(255, 255, 255, 0.05); color: #ECECEF; font-size: 17px; font-weight: 600; line-height: 1.45; text-align: left; word-break: keep-all; overflow-wrap: anywhere; }
 .m-starcrew .c-lines button[aria-pressed="true"] { border-color: var(--gold); background: rgba(212, 175, 55, 0.24); }

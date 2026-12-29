@@ -60,7 +60,7 @@
     { id: "excuse", icon: "🦆", name: "황당 변명 대회", info: false, extra: 0, ask: "두 단어를 모두 넣어 한 문장으로 변명하세요", rule: "다른 조에게 받은 표가 많을수록 높은 점수! 최대 50점", captain: "우리 조의 변명을 적어 제출해요" },
     { id: "cave", icon: "🕳️", name: "욕심쟁이 동굴", info: true, extra: 0, ask: "몇 층까지 내려갈까요?", rule: "한 층에 10점, 가장 깊이 내려간 조들은 0점! 단, 5층에 간 조가 3곳 이하면 그 조들만 50점, 나머지는 모두 0점", captain: "의견을 모아 층을 골라요" },
     { id: "case", icon: "🔎", name: "간식 실종 사건", info: false, extra: 120, ask: "단서를 말로 모아 범인과 장소를 찾으세요", rule: "범인 30점 + 장소 20점. 휴대폰은 보여 주지 말고 말로만!", captain: "추리를 정리해 범인을 지목해요" },
-    { id: "nego", icon: "🤝", name: "비밀 협상", info: false, extra: 60, ask: "옆 조와 보물을 나눌까요, 독차지할까요?", rule: "모두 나누기 30점씩 · 혼자 독차지 50점 · 둘 이상 독차지면 0점", captain: "옆 조 출전자와 1분 협상하고 돌아와요" },
+    { id: "nego", icon: "👀", name: "보물 눈치싸움", info: false, extra: 0, ask: "상대 조와 보물을 나눌까요, 독차지할까요?", rule: "모두 나누기 30점씩 · 혼자 독차지 50점 · 둘 이상 독차지면 0점", captain: "자리에서 상대 조의 속마음을 짐작하고, 조원과 정해요" },
   ];
   const mission = (id) => MISSIONS.find((m) => m.id === id);
   // 본게임 전의 연습 문제. 우리 100명과 같은 방식으로 풀고, 끝나면 답과 점수를 모두 지웁니다.
@@ -203,7 +203,7 @@
 
   // 동굴: 5층에 간 조가 1~3곳이면 그 조들만 50점이고 나머지는 모두 0점
   const caveWin = (n) => n >= 1 && n <= 3;
-  // subs {조: {v}}, x = { nos, truth, n, ranks {조: [순위]}, votes {조: 받은 표}, views {조: 보인 수}, answer {who, where} }
+  // subs {조: {v}}, x = { nos, truth, n, ranks {조: [순위]}, votes {조: 받은 표}, lines 투표에 나온 변명 수, answer {who, where} }
   function decide(id, no, a, subs, x) {
     if (!a) return 0;
     const others = x.nos.filter((k) => k !== no && subs[k]).map((k) => subs[k].v);
@@ -220,9 +220,9 @@
       return five(share * 60);
     }
     if (id === "values") { const r = x.ranks[no]; return r ? r.filter((v, i) => v === a.v[i]).length * 10 : 0; }
-    if (id === "excuse") { // 모든 조를 '한 변명을 본 사람 수의 평균'으로 똑같이 나눕니다. 표가 같으면 점수도 같습니다
-      const seen = Object.values(x.views), mean = seen.reduce((s, n) => s + n, 0) / seen.length;
-      return Math.max(10, mean ? five((x.votes[no] || 0) / mean * 75) : 10);
+    if (id === "excuse") { // 평균만큼 받으면 25점, 평균의 두 배부터 50점. 표가 같으면 점수도 같습니다
+      const mean = Object.values(x.votes).reduce((s, n) => s + n, 0) / x.lines;
+      return Math.max(10, mean ? five((x.votes[no] || 0) / mean * 25) : 10);
     }
     if (id === "case") return (a.v[0] === x.answer.who ? 30 : 0) + (a.v[1] === x.answer.where ? 20 : 0);
     const group = mates(x.nos, no).map((k) => (subs[k] ? subs[k].v : "share"));
@@ -368,7 +368,7 @@
   // ── 상태 만들기 ──────────────────────────────────────────────────
   function newState(old) {
     return { phase: "LOBBY", round: 0, r: {}, timer: { ends: null, left: null }, award: 0, adjust: [], tick: 0,
-      settings: Object.assign({ intro: 300, meet: 120, skill: 30, vote: 60, pace: PACE, sound: true, staff: false, auto: true, practice: true }, old && old.settings),
+      settings: Object.assign({ intro: 300, meet: 120, skill: 30, read: 120, pace: PACE, sound: true, staff: false, auto: true, practice: true }, old && old.settings),
       plan: old && old.plan ? old.plan : MISSIONS.map((m) => m.id), content: old && old.content ? old.content : copy(CONTENT), skills: old && old.skills ? old.skills : copy(SKILLS) };
   }
   // 우리 100명이 아직 남아 있으면 설문을 받습니다
@@ -506,18 +506,16 @@
     }
     return fx === "danger" ? peek.danger : fail("지금 쓸 수 있는 능력이 아니에요");
   }
-  // 변명 투표: 저마다 다른 조의 변명 3개. 모든 변명이 고르게 보이게 돌아가며 나눕니다.
+  // 변명 투표: 자기 조를 뺀 모든 변명을 읽고 하나를 고릅니다. 뒤에 나온 변명이 불리하지 않게 사람마다 차례를 섞습니다.
+  const voteSec = (st) => st.settings.read || 120;
   function openVote(G, now) {
     const st = G.state, R = cur(st), hidden = R.hidden || [];
     const list = R.nos.filter((no) => { const a = answerOf(G, st.round, no); return a && a.data && !hidden.includes(no); });
     R.ballots = {};
-    active(G).filter((p) => R.nos.includes(p.team_no)).sort((a, b) => a.team_no - b.team_no || (a.pid < b.pid ? -1 : 1)).forEach((p, i) => {
-      const others = list.filter((no) => no !== p.team_no);
-      R.ballots[p.pid] = others.length <= 3 ? others : [0, 1, 2].map((k) => others[(i * 3 + k) % others.length]);
-    });
+    active(G).filter((p) => R.nos.includes(p.team_no)).forEach((p) => { R.ballots[p.pid] = shuffle(list.filter((no) => no !== p.team_no)); });
     R.lines = {};
     list.forEach((no) => { R.lines[no] = answerOf(G, st.round, no).data.v.trim(); });
-    setTimer(st, now, st.settings.vote);
+    setTimer(st, now, voteSec(st));
   }
   // 답을 내지 않은 조는 무작위로 고릅니다(설정에서 끌 수 있음). pid "auto" 는 사람이 낸 답을 덮지 않습니다.
   const AUTO = "auto", autoOn = (st) => st.settings.auto !== false;
@@ -543,7 +541,7 @@
   }
   const isAuto = (a) => !!a && !!a.data && a.pid === AUTO;
   function openReveal(G, now) {
-    const st = G.state, R = cur(st), id = R.id, caps = {}, subs = {}, alts = {}, aims = {}, ranks = {}, votes = {}, views = {}, last = {};
+    const st = G.state, R = cur(st), id = R.id, caps = {}, subs = {}, alts = {}, aims = {}, ranks = {}, votes = {}, last = {};
     R.nos.forEach((no) => {
       const c = capOf(G, st.round, no), p = c && G.people.find((x) => x.pid === c.pid), a = answerOf(G, st.round, no);
       if (p && p.sign != null) caps[no] = { pid: p.pid, sign: p.sign };
@@ -552,10 +550,9 @@
     ((st.r[st.round - 1] || {}).results || []).forEach((x) => { last[x.no] = x; });
     if (id === "excuse") G.votes.filter((v) => v.round === st.round).forEach((v) => {
       if (!(R.hidden || []).includes(v.team_no)) votes[v.team_no] = (votes[v.team_no] || 0) + 1;
-      ((R.ballots || {})[v.pid] || []).forEach((no) => { views[no] = (views[no] || 0) + 1; });
     });
     const answer = id === "case" ? caseAnswer(st.content.case.pick) : null;
-    R.results = settle({ id, nos: R.nos, caps, subs, alts, last, skills: R.skills, aims, turn: st.round - 1, name: (no) => teamName(G, no), x: { truth: R.truth, n: R.n, ranks, votes, views, answer } })
+    R.results = settle({ id, nos: R.nos, caps, subs, alts, last, skills: R.skills, aims, turn: st.round - 1, name: (no) => teamName(G, no), x: { truth: R.truth, n: R.n, ranks, votes, lines: Object.keys(R.lines || {}).filter((no) => !(R.hidden || []).includes(Number(no))).length, answer } })
       .map((x) => ({ ...x, auto: isAuto(answerOf(G, st.round, x.no)), co: (capOf(G, st.round, x.no, 2) || {}).pid || null, text: id === "excuse" ? (subs[x.no] ? (votes[x.no] || 0) + "표" : "미제출") : id === "values" ? (subs[x.no] && ranks[x.no] ? x.dec / 10 + "개 일치" : ranks[x.no] ? "미제출" : "순위 없음") : answerText(id, x.alt ? alts[x.no] : subs[x.no], st.content) }));
     const count = (v) => Object.values(subs).filter((s) => (Array.isArray(s.v) ? s.v.includes(v) : s.v === v)).length;
     R.show = id === "hundred" ? { truth: R.truth, n: R.n } : id === "lava" ? { counts: LAVA.map((_, i) => count(i + 1)), limit: lavaLimit(R.nos.length) }
@@ -700,7 +697,7 @@
       if (!!s.staff !== st.settings.staff && st.phase !== "LOBBY") fail("운영진 참여는 게임을 시작하기 전에만 바꿀 수 있어요");
       const pace = s.pace == null ? st.settings.pace || PACE : Number(s.pace);
       if (!(pace >= 2 && pace <= 6)) fail("능력 하나를 보여 주는 시간은 2~6초로 적어 주세요");
-      st.settings = { pace, practice: s.practice == null ? st.settings.practice !== false : !!s.practice, intro: s.intro == null ? st.settings.intro || 300 : num(s.intro, 30, 1800, "자기소개 시간"), meet: num(s.meet, 10, 900, "회의 시간"), skill: num(s.skill, 5, 300, "능력 시간"), vote: num(s.vote, 10, 300, "투표 시간"), sound: !!s.sound, staff: !!s.staff, auto: s.auto !== false };
+      st.settings = { pace, practice: s.practice == null ? st.settings.practice !== false : !!s.practice, intro: s.intro == null ? st.settings.intro || 300 : num(s.intro, 30, 1800, "자기소개 시간"), meet: num(s.meet, 10, 900, "회의 시간"), skill: num(s.skill, 5, 300, "능력 시간"), read: s.read == null ? voteSec(st) : num(s.read, 10, 600, "투표 시간"), sound: !!s.sound, staff: !!s.staff, auto: s.auto !== false };
     } else if (name === "skills") {
       const list = a.reset ? copy(SKILLS) : Array.isArray(a.skills) ? a.skills : [];
       if (list.length !== 12) fail("능력 12개를 모두 정해 주세요");
@@ -812,5 +809,5 @@
 
   const ACTIONS = ["next", "prev", "skip", "timer", "captain", "answer", "hide", "redeal", "hint", "sign", "signs", "unlink", "plan", "content", "settings", "skills", "adjust", "adjust_delete", "restart", "bots"];
   root.StarcrewEngine = { SIGNS, TRAITS, FX, SKILLS, skillOf, MISSIONS, PRACTICE, PACE, LAVA, PHASES, CASES, CONTENT, AWARD_NAMES, PROXY, ACTIONS, mission, signOf, parseSign, clueTexts, solveCase, caseAnswer, validAnswer, answerText, readAnswer,
-    lavaLimit, groupsOf, neighbor, decide, settle, revealPlan, eligible, coList, options, useSkill, outings, active, inGame, teamNos, teamName, label, josa, capOf, answerOf, missionNow, waiting, played, practiceOf, totals, ranking, awards, awardList, newState, publicState, adminView, act, apply, makeBots, rehearse, resultTable, surveyOpen };
+    voteSec, lavaLimit, groupsOf, neighbor, decide, settle, revealPlan, eligible, coList, options, useSkill, outings, active, inGame, teamNos, teamName, label, josa, capOf, answerOf, missionNow, waiting, played, practiceOf, totals, ranking, awards, awardList, newState, publicState, adminView, act, apply, makeBots, rehearse, resultTable, surveyOpen };
 })(globalThis);

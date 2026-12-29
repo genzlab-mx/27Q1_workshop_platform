@@ -49,9 +49,12 @@ test("무인도: 다른 조가 많이 고를수록 높다", () => {
   assert.equal(s[3], 0); assert.ok(s[0] > 0 && s.every((x) => x <= 50));
 });
 test("가치관: 맞은 순위 하나에 10점", () => assert.deepEqual(score("values", [[0, 1, 2, 3, 4], [1, 0, 2, 3, 4], [0, 1, 2, 3, 4]], { ranks: { 1: [0, 1, 2, 3, 4], 2: [0, 1, 2, 3, 4] } }), [50, 30, 0]));
-test("변명: 표가 많을수록 높고 최대 50, 냈으면 10", () => assert.deepEqual(score("excuse", ["a", "b", "c", null], { votes: { 1: 10, 2: 3 }, views: { 1: 10, 2: 10, 3: 10 } }), [50, 25, 10, 0]));
+test("변명: 평균 표면 25, 두 배부터 50, 냈으면 10, 표가 같으면 점수도 같다", () => {
+  assert.deepEqual(score("excuse", ["a", "b", "c", "d", "e", null], { votes: { 1: 12, 2: 6, 3: 6, 4: 1, 5: 5 }, lines: 5 }), [50, 25, 25, 10, 20, 0]);
+  assert.deepEqual(score("excuse", ["a", "b"], { votes: {}, lines: 2 }), [10, 10]);
+});
 test("사건: 범인 30 + 장소 20", () => assert.deepEqual(score("case", [[1, 0], [1, 2], [0, 0], [0, 1]], { answer: { who: 1, where: 0 } }), [50, 30, 20, 0]));
-test("협상: 짝과 마지막 세 조", () => {
+test("눈치싸움: 짝과 마지막 세 조", () => {
   assert.deepEqual(E.groupsOf(nos(13)).at(-1), [11, 12, 13]);
   assert.deepEqual(E.groupsOf(nos(4)), [[1, 2], [3, 4]]);
   assert.deepEqual(score("nego", ["share", "share", "steal", "share"]), [30, 30, 50, 0]);
@@ -207,10 +210,12 @@ test("공개 상태에 정답, 단서, 다른 조의 답이 없다", () => {
     go(G, "next");
   }
 });
-test("변명: 본 사람 수가 조마다 달라도 표가 같으면 점수가 같다", () => {
-  const r = score("excuse", ["a", "b", "c", "d"], { votes: { 1: 6, 2: 6, 3: 6, 4: 3 }, views: { 1: 10, 2: 14, 3: 18, 4: 14 } });
-  assert.equal(new Set(r.slice(0, 3)).size, 1); assert.ok(r[3] < r[0]);
-  assert.deepEqual(score("excuse", ["a", "b"], { votes: {}, views: {} }), [10, 10]);
+test("변명 투표: 자기 조를 뺀 모든 변명이 한 번씩, 사람마다 다른 차례로", () => {
+  const G = game(Array(18).fill(6), ["excuse"]); until(G, "VOTE");
+  const all = G.people.map((p) => [p.team_no, G.state.r[1].ballots[p.pid]]);
+  for (const [no, b] of all) assert.deepEqual(b.slice().sort((x, y) => x - y), nos(18).filter((x) => x !== no));
+  assert.ok(new Set(all.map(([, b]) => b[0])).size > 5);
+  assert.equal(E.voteSec({ settings: { vote: 60 } }), 120); // 예전 설정이 남아 있어도 2분
 });
 test("변명 숨기기: 투표에서 빠지고 화면에도 나오지 않는다", () => {
   const G = game([8, 8, 8], ["excuse"]); until(G, "MEET");

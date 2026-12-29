@@ -262,9 +262,13 @@
       const lines = me.lines || [], v = p.form.vote != null ? p.form.vote : me.vote;
       if (!lines.length) return [timerRow(pub, "🦆 변명 투표"), say("투표할 변명이 없어요", "앞쪽 화면을 봐 주세요!")];
       if (!is.open) return [timerRow(pub, "🦆 변명 투표"), say("투표 마감!", "과연 최고의 변명은?")];
-      return [timerRow(pub, "🦆 변명 투표"), box(h("div.c-title", "가장 웃긴 변명은?"), h("p.c-sub", pub.data.situation + " 그 이유는…"),
-        h("div.c-lines", ...lines.map((x) => h("button", { type: "button", disabled: p.busy, "aria-pressed": String(v === x.i), onclick: () => act(p, pub, "vote", { p_line: x.i }) }, "“" + x.text + "”"))),
-        h("div.c-state" + (me.vote != null ? ".on" : ""), me.vote != null ? "✓ 투표 완료 (마감 전까지 바꿀 수 있어요)" : "하나를 누르면 바로 저장돼요"))];
+      // 마지막 변명까지 내려야 고를 수 있습니다
+      const seen = me.vote != null || p.form.seen, buttons = lines.map((x) => h("button", { type: "button", disabled: p.busy, "aria-pressed": String(v === x.i), onclick: () => (seen ? act(p, pub, "vote", { p_line: x.i }) : p.ctx.toast("마지막 변명까지 읽은 다음 골라 주세요")) }, "“" + x.text + "”"));
+      if (p.io) p.io.disconnect();
+      if (!seen) { p.io = new IntersectionObserver((list) => { if (list.some((x) => x.isIntersecting)) { p.io.disconnect(); p.form.seen = true; draw(p); } }, { threshold: 0.6 }); p.io.observe(buttons[buttons.length - 1]); }
+      const state = h("div.c-state" + (me.vote != null ? ".on" : ""), me.vote != null ? "✓ 투표 완료 (마감 전까지 바꿀 수 있어요)" : seen ? "이제 하나를 눌러 주세요. 바로 저장돼요" : "변명 " + lines.length + "개를 끝까지 읽으면 고를 수 있어요 ↓");
+      return [h("div.c-stick", timerRow(pub, "🦆 변명 투표"), state), box(h("div.c-title", "가장 웃긴 변명은?"), h("p.c-sub", pub.data.situation + " 그 이유는…"),
+        h("div.c-lines" + (seen ? "" : ".wait"), ...buttons))];
     },
     REVEAL(p, pub, me, is) {
       const m = missionOf(pub), r = (pub.results || []).find((x) => x.no === me.team_no), round = h("div.c-round", pub.practice ? m.name : pub.round + " 라운드 · " + m.name);
@@ -370,8 +374,8 @@
   }
   function negoBox(pub, me) {
     const g = (pub.data.groups.find((x) => x.includes(me.team_no)) || []).filter((x) => x !== me.team_no).map((x) => nameOf(pub, x));
-    return box(h("div.c-round", "협상 상대"), h("div.c-title", g.join(" · ") || "없음"), h("div.c-pay", h("div", h("b", "모두 나누기"), h("span", "30점씩")), h("div", h("b", "한 조만 독차지"), h("span", "그 조 50점, 나머지 0점")), h("div", h("b", "둘 이상 독차지"), h("span", "모두 0점"))),
-      h("p.c-sub", "먼저 조원끼리 작전을 짜고, 출전자끼리 만나 1분 협상한 뒤 조로 돌아와 결정하세요. 약속은 지켜도, 깨도 됩니다!"));
+    return box(h("div.c-round", "눈치싸움 상대"), h("div.c-title", g.join(" · ") || "없음"), h("div.c-pay", h("div", h("b", "모두 나누기"), h("span", "30점씩")), h("div", h("b", "한 조만 독차지"), h("span", "그 조 50점, 나머지 0점")), h("div", h("b", "둘 이상 독차지"), h("span", "모두 0점"))),
+      h("p.c-sub", "자리에서 움직이지 않고 눈치로만 겨뤄요. 상대 조가 나눌지 독차지할지 짐작해서 조원과 정하세요. 우리 조의 선택은 끝까지 비밀!"));
   }
   // 다른 조를 지목하는 능력. 마감 전까지 몇 번이든 바꿀 수 있습니다.
   const aimed = (pub, me) => (me.aim == null ? null : nameOf(pub, me.aim));
@@ -482,7 +486,7 @@
       case "cave": return [h("div.cs-q.small", "몇 층까지 내려갈까요?"), chips([1, 2, 3, 4, 5].map((x) => ({ t: x + "층", s: x * 10 + "점" }))), h("div.cs-text", "가장 깊이 내려간 조들은 0점! 단, 5층에 간 조가 3곳 이하면 그 조들만 50점, 나머지는 0점")];
       case "case": return [h("div.cs-case", h("div", h("h3", "용의자"), ...d.people.map((x) => h("span", x))), h("div", h("h3", "들고 있던 물건"), ...d.items.map((x) => h("span", x))), h("div", h("h3", "건물"), ...d.floors.map((x, i) => h("span", i + 1 + "층 " + x)).reverse())),
         h("div.cs-text", d.hint ? "💡 힌트: " + d.hint : "다섯 층에 한 명씩, 물건도 하나씩! " + E.josa(d.snack, "이", "가") + " 사라진 층에 있던 사람이 범인입니다")];
-      default: return [h("div.cs-pairs", ...d.groups.map((g) => h("div", g.map((x) => nameOf(pub, x)).join("  🤝  ")))), h("div.cs-text", "모두 나누기 30점씩 · 혼자 독차지 50점 · 둘 이상 독차지 0점")];
+      default: return [h("div.cs-pairs", ...d.groups.map((g) => h("div", g.map((x) => nameOf(pub, x)).join("  👀  ")))), h("div.cs-text", "모두 나누기 30점씩 · 혼자 독차지 50점 · 둘 이상 독차지 0점"), h("div.cs-text", "자리에서 움직이지 않고, 눈치로만 정해요!")];
     }
   }
   function summary(pub) {
@@ -592,7 +596,7 @@
     VOTE(v, pub) {
       const n = h("b");
       v.live = (b) => { n.textContent = b.voted + "명"; };
-      return [tags(pub), h("div.cs-title", "가장 웃긴 변명에 투표하세요!"), h("div.cs-timer.huge", { "data-timer": "1" }, clock(remain(pub))), h("div.cs-text.big", "투표한 사람 ", n), h("div.cs-text", "저마다 다른 조의 변명이 이름 없이 보입니다")];
+      return [tags(pub), h("div.cs-title", "가장 웃긴 변명에 투표하세요!"), h("div.cs-timer.huge", { "data-timer": "1" }, clock(remain(pub))), h("div.cs-text.big", "투표한 사람 ", n), h("div.cs-text", "다른 조의 변명을 끝까지 읽고 하나만 골라 주세요. 조 이름은 나오지 않아요")];
     },
     // 답 → 문제 점수 → 능력 하나씩 → 순위. 새로고침해도 서버 시각에 맞춰 이어집니다.
     REVEAL(v, pub) {
