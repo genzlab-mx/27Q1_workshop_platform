@@ -555,7 +555,7 @@
       h("div.cs-eyebrow", "“‘추진력’은 저와 맞아요. 어제도 점심 메뉴를 3초 만에 골랐거든요!”")],
     GUIDE: () => [h("div.cs-title.mid", "출전자의 별자리 능력으로 점수가 바뀌어요"),
       h("div.cs-sumrow", h("span", h("b", "문제 점수"), " 최대 50점"), h("i", "+"), h("span", h("b", "능력 점수"), " 출전자의 능력"), h("i", "="), h("span", h("b", "라운드 점수"), " 예) 30 + 10 = 40점")),
-      h("div.cs-skills", ...E.SIGNS.map((s, i) => { const k = skill(i); return h("div", face(i), h("div", h("small", s.name + " · " + KIND(k)[0]), h("div.t", h("b", k.name), k.gain ? h("em", k.gain) : null), h("p", k.text))); })),
+      h("div.cs-skills", ...E.SIGNS.map((s, i) => { const k = skill(i); return h("div", face(i), h("div", h("small", s.name + " · " + KIND(k)[0]), h("b", k.name)), h("p", k.text), k.gain ? h("em", k.gain) : null); })),
       h("div.cs-kinds", h("span", h("b", "◎ 지목"), " 회의 중 다른 조를 골라요"), h("span", h("b", "💡 정보"), " 힌트를 보고 답을 고쳐요"), h("span", h("b", "⚡ 자동"), " 조건이 맞으면 저절로"), h("span", "점수를 빼앗겨도 0점 아래로는 안 내려가요"))],
     RULES: (v, pub) => [h("div.cs-title.mid", "누가 어떤 미션에 나갈까요?"), h("div.cs-board", ...pub.plan.map((id, i) => { const m = E.mission(id); return h("div", h("i", String(i + 1)), h("span", m.icon), h("b", m.name)); })),
       h("div.cs-sumrow", h("span", h("b", "문제 점수"), " 최대 50점"), h("i", "+"), h("span", h("b", "능력 점수"), " 출전자의 별자리 능력")),

@@ -194,16 +194,15 @@
 .m-starcrew .cs-traits em { font-style: normal; font-size: 21px; color: rgba(255, 255, 255, 0.75); }
 .m-starcrew .cs-traits > div > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 8px; }
 .m-starcrew .cs-traits span { padding: 4px 12px; border-radius: 18px; border: 1.5px solid rgba(212, 175, 55, 0.7); color: var(--gold-text); font-size: 23px; font-weight: 700; white-space: nowrap; }
-.m-starcrew .cs-skills { width: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
-.m-starcrew .cs-skills > div { min-height: 178px; padding: 14px 16px; border-radius: 24px; background: rgba(255, 255, 255, 0.06); display: flex; align-items: center; gap: 14px; text-align: left; }
-.m-starcrew .cs-skills > div > div { min-width: 0; flex: 1; }
-.m-starcrew .cs-skills .cf { width: 84px; height: 84px; }
-.m-starcrew .cs-skills small { font-size: 20px; color: rgba(255, 255, 255, 0.75); }
-.m-starcrew .cs-skills .t { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; }
-.m-starcrew .cs-skills b { font-size: 29px; }
-.m-starcrew .cs-skills em { padding: 1px 12px; border-radius: 16px; background: var(--gold); color: #000; font-style: normal; font-size: 21px; font-weight: 800; white-space: nowrap; }
-.m-starcrew .cs-skills p { margin: 4px 0 0; font-size: 21px; line-height: 1.35; word-break: keep-all; }
-.m-starcrew .cs.p-guide { gap: 18px; }
+/* 별자리 하나에 가로로 긴 한 줄씩, 왼쪽 6개 · 오른쪽 6개 */
+.m-starcrew .cs-skills { width: 100%; display: grid; grid-template: repeat(6, 100px) / repeat(2, minmax(0, 1fr)); grid-auto-flow: column; gap: 10px 20px; }
+.m-starcrew .cs-skills > div { padding: 0 20px 0 14px; border-radius: 24px; background: rgba(255, 255, 255, 0.06); display: grid; grid-template-columns: 80px 196px minmax(0, 1fr) auto; align-items: center; gap: 16px; text-align: left; }
+.m-starcrew .cs-skills .cf { width: 80px; height: 80px; }
+.m-starcrew .cs-skills small { display: block; font-size: 21px; color: rgba(255, 255, 255, 0.75); white-space: nowrap; }
+.m-starcrew .cs-skills b { font-size: 32px; line-height: 1.2; letter-spacing: -0.03em; word-break: keep-all; }
+.m-starcrew .cs-skills p { margin: 0; font-size: 24px; line-height: 1.35; word-break: keep-all; text-wrap: balance; }
+.m-starcrew .cs-skills em { padding: 4px 14px; border-radius: 20px; background: var(--gold); color: #000; font-style: normal; font-size: 23px; font-weight: 800; white-space: nowrap; }
+.m-starcrew .cs.p-guide { gap: 16px; }
 .m-starcrew .cs-kinds { display: flex; gap: 34px; font-size: 25px; white-space: nowrap; }
 .m-starcrew .cs-kinds b { color: var(--gold-text); }
 .m-starcrew .cs-brief { display: flex; align-items: center; gap: 70px; text-align: left; }
