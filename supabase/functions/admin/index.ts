@@ -478,6 +478,8 @@ Deno.serve(async (req) => {
     { id: "nego", icon: "🤝", name: "비밀 협상", info: false, extra: 60, ask: "옆 조와 보물을 나눌까요, 독차지할까요?", rule: "모두 나누기 30점씩 · 혼자 독차지 50점 · 둘 이상 독차지면 0점", captain: "옆 조 출전자와 1분 협상하고 돌아와요" },
   ];
   const mission = (id) => MISSIONS.find((m) => m.id === id);
+  // 본게임 전의 연습 문제. 우리 100명과 같은 방식으로 풀고, 끝나면 답과 점수를 모두 지웁니다.
+  const PRACTICE = { ...mission("hundred"), icon: "✏️", name: "연습 문제", ask: "모두 함께 한 번 해 봐요!", rule: "정답 숫자에 가까울수록 높은 점수! 최대 50점" };
   const LAVA = [10, 20, 30, 40, 50];
   const PHASES = { LOBBY: "입장 · 캐릭터 확인", INTRO: "별자리 자기소개", GUIDE: "별자리 능력 설명", RULES: "규칙 · 작전 짜기", BRIEF: "미션 소개 · 출전자 뽑기", MEET: "작전 회의", SKILL: "능력 사용 · 마지막 수정", VOTE: "변명 투표", REVEAL: "결과 공개", RESULTS: "시상" };
 
@@ -536,6 +538,7 @@ Deno.serve(async (req) => {
     island: { items: ["노래방 마이크", "고장 난 우산", "사무실 의자", "오리 튜브", "김장 비닐", "짝 안 맞는 장갑"] },
     excuse: { situation: "중요한 회의에 2시간 늦었다", words: ["오리", "엘리베이터"] },
     case: { pick: 0 },
+    practice: { question: "지구에 100명만 산다면, 아시아에 사는 사람", truth: 59 },
   };
 
   function fail(message) { const e = new Error(message); e.name = "StarcrewError"; throw e; }
@@ -695,9 +698,11 @@ Deno.serve(async (req) => {
     });
   }
   // 결과 발표의 시간표(ms). 답 900 → 문제 점수 2800 → 능력 하나에 each 씩 → end 에 순위
-  function revealPlan(results) {
+  // pace: 능력 하나를 보여 주는 시간(초). 능력이 몇 개든 하나의 빠르기는 같습니다.
+  const PACE = 3;
+  function revealPlan(results, pace) {
     const acts = results.flatMap((r) => (r.acts || []).map((a) => ({ ...a, no: r.no }))).sort((a, b) => a.i - b.i);
-    const each = acts.length ? Math.max(2000, Math.min(3000, Math.round(24000 / acts.length))) : 0, begin = 4600;
+    const each = acts.length ? Math.round((Number(pace) || PACE) * 1000) : 0, begin = 4600;
     return { acts, each, begin, end: begin + acts.length * each };
   }
 
@@ -706,7 +711,10 @@ Deno.serve(async (req) => {
   //   people {pid, uid, name, team_no, sign, survey, joined, seen}   caps {round, team_no, pid, pos}
   //   answers {round, team_no, data, alt, rank, info, aim, pid}           votes {round, pid, team_no}
   const cur = (st) => st.r[st.round] || {};
-  const missionNow = (st) => mission(st.plan[st.round - 1]);
+  // 연습은 라운드 1 자리를 잠시 빌려 씁니다. played: 본게임에서 시작한 라운드 수
+  const missionNow = (st) => (st.practice ? PRACTICE : mission(st.plan[st.round - 1]));
+  const played = (st) => (st.practice ? 0 : st.round);
+  const practiceOf = (st) => st.content.practice || CONTENT.practice;
   const inGame = (G) => {
     const staff = new Set(G.teams.filter((t) => t.is_staff).map((t) => t.team_no));
     return G.people.filter((p) => p.team_no != null && (G.state.settings.staff || !staff.has(p.team_no)));
@@ -765,16 +773,17 @@ Deno.serve(async (req) => {
   // ── 상태 만들기 ──────────────────────────────────────────────────
   function newState(old) {
     return { phase: "LOBBY", round: 0, r: {}, timer: { ends: null, left: null }, award: 0, adjust: [], tick: 0,
-      settings: Object.assign({ intro: 300, meet: 120, skill: 30, vote: 60, sound: true, staff: false, auto: true }, old && old.settings),
+      settings: Object.assign({ intro: 300, meet: 120, skill: 30, vote: 60, pace: PACE, sound: true, staff: false, auto: true, practice: true }, old && old.settings),
       plan: old && old.plan ? old.plan : MISSIONS.map((m) => m.id), content: old && old.content ? old.content : copy(CONTENT), skills: old && old.skills ? old.skills : copy(SKILLS) };
   }
   // 우리 100명이 아직 남아 있으면 설문을 받습니다
-  const surveyOpen = (st) => { const at = st.plan.indexOf("hundred") + 1; return at > 0 && (at > st.round || (at === st.round && st.phase === "BRIEF")); };
+  const surveyOpen = (st) => { const at = st.plan.indexOf("hundred") + 1; return at > 0 && (at > played(st) || (at === played(st) && st.phase === "BRIEF")); };
   const surveyed = (G) => inGame(G).filter((p) => Array.isArray(p.survey) && p.survey.length === 3);
 
   // 미션 문제 가운데 모두에게 보여도 되는 것
   function brief(G) {
     const st = G.state, R = cur(st), c = st.content, id = missionNow(st).id, nos = R.nos || teamNos(G);
+    if (st.practice) return { question: practiceOf(st).question, n: 100 };
     if (id === "hundred") return { question: c.hundred.questions[c.hundred.pick], n: R.n != null ? R.n : surveyed(G).length };
     if (id === "lava") return { limit: lavaLimit(nos.length) };
     if (id === "values") return { items: c.values.items };
@@ -795,10 +804,11 @@ Deno.serve(async (req) => {
       run: G.run, tick: st.tick, phase: st.phase, round: st.round, rounds: st.plan.length, plan: st.plan, sound: st.settings.sound, staff: st.settings.staff, skills: (inRound && R.skills) || st.skills || SKILLS,
       ends: st.timer.ends, left: st.timer.left, teams: nos.map((no) => ({ no, name: teamName(G, no) })),
       survey: surveyOpen(st) ? st.content.hundred.questions : null, mission: inRound ? missionNow(st).id : null, data: inRound ? brief(G) : null,
-      playing: inRound && R.nos ? R.nos : null, autoOn: autoOn(st), auto: ["SKILL", "VOTE"].includes(st.phase) ? (R.nos || []).filter((no) => isAuto(answerOf(G, st.round, no))) : [], at: null, results: null, show: null, ranking: null, awardList: null, award: 0, awards: null,
+      practice: !!st.practice, playing: inRound && R.nos ? R.nos : null, autoOn: autoOn(st), auto: ["SKILL", "VOTE"].includes(st.phase) ? (R.nos || []).filter((no) => isAuto(answerOf(G, st.round, no))) : [], at: null, results: null, show: null, ranking: null, awardList: null, award: 0, awards: null,
     };
     if (st.phase === "REVEAL" && R.results) {
       out.at = R.at;
+      out.pace = R.pace;
       out.results = R.results.map(({ no, sign, sk, dec, skill, total, alt, auto, text, notes, acts }) => ({ no, sign, sk, dec, skill, total, alt, auto: !!auto, text, notes: notes || [], acts: acts || [] }));
       out.show = R.show;
     }
@@ -857,14 +867,15 @@ Deno.serve(async (req) => {
       if (co) doing(G, ops, { op: "cocaptain", round: st.round, team_no: no, pid: co.pid });
     });
     R.skills = copy(st.skills || SKILLS); // 이 라운드 동안은 진행자가 능력을 바꿔도 그대로입니다
-    if (M.id === "hundred") {
+    if (st.practice) { R.n = 100; R.truth = practiceOf(st).truth; }
+    else if (M.id === "hundred") {
       const done = surveyed(G);
       if (!done.length) fail("설문에 답한 사람이 없어요. '미션' 탭에서 우리 100명을 빼 주세요");
       R.n = done.length;
       R.truth = done.filter((p) => p.survey[st.content.hundred.pick]).length;
     }
     if (M.id === "case") { R.clues = {}; dealClues(G, R); }
-    setTimer(st, now, st.settings.meet + M.extra);
+    setTimer(st, now, st.practice ? Math.min(st.settings.meet, 60) : st.settings.meet + M.extra);
   }
   // 회의가 끝난 순간의 답으로, 조마다 능력으로 볼 수 있는 것을 미리 만들어 둡니다(서버에만 있습니다)
   function openSkill(G, now) {
@@ -955,16 +966,24 @@ Deno.serve(async (req) => {
       : id === "nego" ? { steal: count("steal"), share: count("share") }
       : id === "excuse" ? { lines: Object.keys(R.lines || {}).map(Number).filter((no) => !(R.hidden || []).includes(no)).map((no) => ({ team: teamName(G, no), text: R.lines[no], votes: votes[no] || 0, score: R.results.find((x) => x.no === no).dec })).sort((a, b) => b.score - a.score || b.votes - a.votes).slice(0, 3) } : {};
     R.at = now;
+    R.pace = st.settings.pace || PACE; // 발표 도중에 설정을 바꿔도 시간표가 흔들리지 않게 합니다
     noTimer(st);
   }
 
+  // 연습을 끝냅니다. 연습에서 낸 답 · 출전 기록 · 점수를 모두 지우고 본게임은 0점부터 시작합니다.
+  function endPractice(G, ops, phase) {
+    const st = G.state;
+    doing(G, ops, { op: "restart" });
+    Object.assign(st, { practice: false, phase, round: 0, r: {} });
+    noTimer(st);
+  }
   function next(G, now, ops) {
     const st = G.state, M = st.round ? missionNow(st) : null;
     const round = () => { st.phase = "BRIEF"; st.r[st.round] = st.r[st.round] || {}; };
     switch (st.phase) {
       case "LOBBY": st.phase = "INTRO"; setTimer(st, now, st.settings.intro || 300); return;
       case "INTRO": st.phase = "GUIDE"; noTimer(st); return;
-      case "GUIDE": st.phase = "RULES"; return;
+      case "GUIDE": if (st.settings.practice === false) st.phase = "RULES"; else { st.practice = true; st.r = {}; st.round = 1; round(); } return;
       case "RULES": if (!active(G).length) fail("입장한 참가자가 아직 없어요"); st.round = 1; round(); return;
       case "BRIEF": openMeet(G, now, ops); st.phase = "MEET"; return;
       case "MEET":
@@ -975,7 +994,7 @@ Deno.serve(async (req) => {
         return;
       case "SKILL": fillAnswers(G, ops); openReveal(G, now); st.phase = "REVEAL"; return;
       case "VOTE": openReveal(G, now); st.phase = "REVEAL"; return;
-      case "REVEAL": if (st.round < st.plan.length) { st.round++; round(); } else { st.phase = "RESULTS"; st.award = 0; } return;
+      case "REVEAL": if (st.practice) endPractice(G, ops, "RULES"); else if (st.round < st.plan.length) { st.round++; round(); } else { st.phase = "RESULTS"; st.award = 0; } return;
       case "RESULTS": if (st.award >= awardList(st).length) fail("마지막 화면이에요"); st.award++; return;
     }
   }
@@ -986,7 +1005,7 @@ Deno.serve(async (req) => {
       case "INTRO": st.phase = "LOBBY"; noTimer(st); return;
       case "GUIDE": st.phase = "INTRO"; setTimer(st, now, 60); return;
       case "RULES": st.phase = "GUIDE"; return;
-      case "BRIEF": if (st.round > 1) { st.round--; st.phase = "REVEAL"; } else { st.phase = "RULES"; st.round = 0; } return;
+      case "BRIEF": if (st.practice) endPractice(G, ops, "GUIDE"); else if (st.round > 1) { st.round--; st.phase = "REVEAL"; } else { st.phase = "RULES"; st.round = 0; } return;
       case "MEET": st.phase = "BRIEF"; doing(G, ops, { op: "clear", round: st.round }); st.r[st.round] = {}; noTimer(st); return;
       case "SKILL": st.phase = "MEET"; setTimer(st, now, 30); return;
       case "VOTE": st.phase = "MEET"; doing(G, ops, { op: "unvote", round: st.round }); setTimer(st, now, 30); return;
@@ -1005,6 +1024,7 @@ Deno.serve(async (req) => {
     const line = (v, max, what) => { const s = String(v == null ? "" : v).replace(/\s+/g, " ").trim(); return s && s.length <= max ? s : fail(what + "은(는) 1~" + max + "자로 적어 주세요"); };
     if (name === "next") next(G, now, ops);
     else if (name === "prev") prev(G, now, ops);
+    else if (name === "skip") { if (!st.practice) fail("지금은 연습 중이 아니에요"); endPractice(G, ops, "RULES"); }
     else if (name === "timer") {
       const t = st.timer, paused = t.left != null;
       if (!["INTRO", "MEET", "SKILL", "VOTE"].includes(st.phase)) fail("지금은 타이머가 없어요");
@@ -1043,15 +1063,15 @@ Deno.serve(async (req) => {
       quiet = true;
     } else if (name === "unlink") { doing(G, ops, { op: "unlink", pid: personOf(G, a.pid).pid }); quiet = true; }
     else if (name === "plan") {
-      const plan = Array.isArray(a.plan) ? a.plan : [];
+      const plan = Array.isArray(a.plan) ? a.plan : [], begun = played(st);
       if (!plan.length || new Set(plan).size !== plan.length || plan.some((id) => !mission(id))) fail("미션을 하나 이상 골라 주세요");
       if (st.phase === "RESULTS") fail("게임이 끝난 뒤에는 바꿀 수 없어요");
-      if (plan.length < st.round || st.plan.slice(0, st.round).some((id, i) => plan[i] !== id)) fail("이미 시작한 미션은 바꿀 수 없어요");
-      if (st.round && plan.indexOf("hundred") >= st.round && !st.plan.includes("hundred")) fail("우리 100명은 시작 전에 설문이 필요해서 지금은 넣을 수 없어요");
+      if (plan.length < begun || st.plan.slice(0, begun).some((id, i) => plan[i] !== id)) fail("이미 시작한 미션은 바꿀 수 없어요");
+      if (begun && plan.indexOf("hundred") >= begun && !st.plan.includes("hundred")) fail("우리 100명은 시작 전에 설문이 필요해서 지금은 넣을 수 없어요");
       st.plan = plan;
     } else if (name === "content") {
       const id = a.id, c = a.content || {}, at = st.plan.indexOf(id);
-      if (at >= 0 && (at < st.round - 1 || (at === st.round - 1 && st.phase !== "BRIEF"))) fail("이미 진행한 미션은 고칠 수 없어요");
+      if (at >= 0 && (at < played(st) - 1 || (at === played(st) - 1 && st.phase !== "BRIEF"))) fail("이미 진행한 미션은 고칠 수 없어요");
       if (id === "hundred") {
         const questions = [0, 1, 2].map((i) => line((c.questions || [])[i], 40, "질문"));
         if (st.phase !== "LOBBY" && questions.join() !== st.content.hundred.questions.join()) fail("질문은 입장 단계에서만 고칠 수 있어요");
@@ -1063,11 +1083,18 @@ Deno.serve(async (req) => {
         st.content[id] = { items };
       } else if (id === "excuse") st.content.excuse = { situation: line(c.situation, 50, "상황"), words: [0, 1].map((i) => line((c.words || [])[i], 10, "단어")) };
       else if (id === "case") st.content.case = { pick: intIn(Number(c.pick), 0, CASES.length - 1) ? Number(c.pick) : 0 };
-      else fail("고칠 내용이 없는 미션이에요");
+      else if (id === "practice") {
+        if (st.practice && st.phase !== "BRIEF") fail("연습이 끝난 뒤에 고칠 수 있어요");
+        const truth = String(c.truth == null ? "" : c.truth).trim();
+        if (!truth || !intIn(Number(truth), 0, 100)) fail("정답은 0~100 사이 숫자로 적어 주세요");
+        st.content.practice = { question: line(c.question, 40, "연습 질문"), truth: Number(truth) };
+      } else fail("고칠 내용이 없는 미션이에요");
     } else if (name === "settings") {
       const s = a.settings || {}, num = (v, lo, hi, what) => { const n = Number(v); return intIn(n, lo, hi) ? n : fail(what + "은(는) " + lo + "~" + hi + "초로 적어 주세요"); };
       if (!!s.staff !== st.settings.staff && st.phase !== "LOBBY") fail("운영진 참여는 게임을 시작하기 전에만 바꿀 수 있어요");
-      st.settings = { intro: s.intro == null ? st.settings.intro || 300 : num(s.intro, 30, 1800, "자기소개 시간"), meet: num(s.meet, 10, 900, "회의 시간"), skill: num(s.skill, 5, 300, "능력 시간"), vote: num(s.vote, 10, 300, "투표 시간"), sound: !!s.sound, staff: !!s.staff, auto: s.auto !== false };
+      const pace = s.pace == null ? st.settings.pace || PACE : Number(s.pace);
+      if (!(pace >= 2 && pace <= 6)) fail("능력 하나를 보여 주는 시간은 2~6초로 적어 주세요");
+      st.settings = { pace, practice: s.practice == null ? st.settings.practice !== false : !!s.practice, intro: s.intro == null ? st.settings.intro || 300 : num(s.intro, 30, 1800, "자기소개 시간"), meet: num(s.meet, 10, 900, "회의 시간"), skill: num(s.skill, 5, 300, "능력 시간"), vote: num(s.vote, 10, 300, "투표 시간"), sound: !!s.sound, staff: !!s.staff, auto: s.auto !== false };
     } else if (name === "skills") {
       const list = a.reset ? copy(SKILLS) : Array.isArray(a.skills) ? a.skills : [];
       if (list.length !== 12) fail("능력 12개를 모두 정해 주세요");
@@ -1174,8 +1201,8 @@ Deno.serve(async (req) => {
       .concat([[], ["[점수 보정]"], ["조", "점수", "사유"]]).concat(st.adjust.map((a) => [teamName(G, a.team_no), a.points, a.reason]));
   }
 
-  const ACTIONS = ["next", "prev", "timer", "captain", "answer", "hide", "redeal", "hint", "sign", "signs", "unlink", "plan", "content", "settings", "skills", "adjust", "adjust_delete", "restart", "bots"];
-  root.StarcrewEngine = { SIGNS, TRAITS, FX, SKILLS, skillOf, MISSIONS, LAVA, PHASES, CASES, CONTENT, AWARD_NAMES, PROXY, ACTIONS, mission, signOf, parseSign, clueTexts, solveCase, caseAnswer, validAnswer, answerText, readAnswer,
-    lavaLimit, groupsOf, neighbor, decide, settle, revealPlan, eligible, coList, options, useSkill, outings, active, inGame, teamNos, teamName, label, josa, capOf, answerOf, missionNow, totals, ranking, awards, awardList, newState, publicState, adminView, act, apply, makeBots, rehearse, resultTable, surveyOpen };
+  const ACTIONS = ["next", "prev", "skip", "timer", "captain", "answer", "hide", "redeal", "hint", "sign", "signs", "unlink", "plan", "content", "settings", "skills", "adjust", "adjust_delete", "restart", "bots"];
+  root.StarcrewEngine = { SIGNS, TRAITS, FX, SKILLS, skillOf, MISSIONS, PRACTICE, PACE, LAVA, PHASES, CASES, CONTENT, AWARD_NAMES, PROXY, ACTIONS, mission, signOf, parseSign, clueTexts, solveCase, caseAnswer, validAnswer, answerText, readAnswer,
+    lavaLimit, groupsOf, neighbor, decide, settle, revealPlan, eligible, coList, options, useSkill, outings, active, inGame, teamNos, teamName, label, josa, capOf, answerOf, missionNow, played, practiceOf, totals, ranking, awards, awardList, newState, publicState, adminView, act, apply, makeBots, rehearse, resultTable, surveyOpen };
 })(globalThis);
 // ▲ starcrew-engine

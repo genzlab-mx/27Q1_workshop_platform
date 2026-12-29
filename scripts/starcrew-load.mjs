@@ -135,7 +135,9 @@ try {
   const score = {}, outs = {};
   await step("next"); await settle("자기소개");
   await step("next"); await settle("능력 설명");
-  await step("next"); await settle("작전 짜기");
+  await step("next");
+  if (view.state.practice) { await settle("연습 문제"); await step("skip"); }
+  await settle("작전 짜기");
   for (let r = 1; r <= ROUNDS; r++) {
     await step("next"); await settle("미션 소개");
     await step("view");

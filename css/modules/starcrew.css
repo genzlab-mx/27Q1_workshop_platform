@@ -363,6 +363,7 @@
 .m-starcrew .cs-say .cf { width: 84px; height: 84px; }
 .m-starcrew .cs-say > div { display: flex; flex-direction: column; }
 .m-starcrew .cs-say span { color: rgba(255, 255, 255, 0.75); font-size: 24px; }
+.m-starcrew .cs-say .cs-count { flex: none; color: rgba(255, 255, 255, 0.75); font-size: 26px; font-weight: 600; font-style: normal; white-space: nowrap; padding-left: 14px; }
 .m-starcrew .cs-say b { color: var(--gold-text); font-size: 34px; }
 .m-starcrew .cs-say strong { font-size: 42px; letter-spacing: -0.03em; overflow: hidden; text-overflow: ellipsis; }
 .m-starcrew .acting .cs-say { opacity: 1; }

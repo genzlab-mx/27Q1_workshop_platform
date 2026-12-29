@@ -66,7 +66,7 @@
     if (!q("snosurvey")) p.survey = [true, false, true];
     if (q("splan")) go("plan", { plan: q("splan").split(",") });
     for (let i = 0; i < 100; i++) {
-      const s = st(), here = s.round && E.missionNow(s).id === want;
+      const s = st(), here = s.round && !!s.practice === !!q("spractice") && E.missionNow(s).id === want;
       if (s.phase === scene && (!s.round || scene === "RESULTS" || here)) break;
       for (let k = 0; k < 8; k++) go("bots");
       if (s.phase === "BRIEF" && here) { // 원하는 역할로 맞춥니다

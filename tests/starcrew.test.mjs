@@ -9,6 +9,7 @@ const score = (id, list, x = {}) => { const s = V(list), n = { nos: nos(list.len
 function game(size = [8, 8, 7, 9], plan) {
   const people = size.flatMap((n, t) => nos(n).map((i) => ({ pid: `p${t + 1}.${i}`, uid: `u${t + 1}.${i}`, name: "사람" + i, team_no: t + 1, sign: (i * 5 + t) % 12, survey: [i % 2 === 0, true, false], joined: true, seen: 1 })));
   const G = { run: "live", now: 0, state: E.newState(null), people, caps: [], answers: [], votes: [], teams: size.map((_, t) => ({ team_no: t + 1, name: t + 1 + "조", is_staff: false })) };
+  G.state.settings.practice = false; // 연습은 아래에서 따로 시험합니다
   if (plan) G.state.plan = plan;
   return G;
 }
@@ -231,8 +232,41 @@ test("발표 연출: 차례대로 더하면 서버가 계산한 점수와 같다
     const res = fight(fx, nos(Math.min(n, 11)).map(() => 1 + pick(5)), { aims, last }), plan = E.revealPlan(res), sum = {};
     plan.acts.forEach((a) => { assert.ok(a.t && a.sk && a.sign != null); a.ch.forEach(([no, d]) => { sum[no] = (sum[no] || 0) + d; }); });
     res.forEach((x) => assert.equal(sum[x.no] || 0, x.skill));
-    assert.ok(plan.end <= 4600 + 22 * 2200);
+    assert.equal(plan.each, plan.acts.length ? 3000 : 0); // 능력이 많아도 빨라지지 않습니다
+    assert.equal(E.revealPlan(res, 4.5).end, 4600 + plan.acts.length * 4500);
   }
   const s = E.revealPlan(fight({ 2: ["swap"] }, [3, 1, 5], { aims: { 2: 1 } }));
   assert.deepEqual(s.acts.map((a) => [a.no, a.to, a.ch]), [[2, 1, [[2, 20], [1, -20]]]]); assert.equal(E.revealPlan([{ no: 1 }]).end, 4600);
+});
+test("연습 문제: 본게임처럼 풀고, 끝나면 답과 점수와 출전 기록이 사라진다", () => {
+  const G = game(undefined, ["hundred", "cave"]); G.state.settings.practice = true;
+  until(G, "GUIDE"); go(G, "next");
+  let pub = E.publicState(G);
+  assert.deepEqual([pub.phase, pub.practice, pub.round, pub.mission, pub.data.n, pub.rounds], ["BRIEF", true, 1, "hundred", 100, 2]);
+  assert.ok(pub.survey, "연습 중에도 본게임 설문을 받는다"); assert.ok(!JSON.stringify(pub).includes("truth"));
+  go(G, "next"); assert.equal(G.state.timer.ends, 1000 + 60000); assert.ok(G.caps.length >= 4);
+  go(G, "answer", { team_no: 1, text: "59" });
+  go(G, "plan", { plan: ["cave", "hundred"] }); go(G, "plan", { plan: ["hundred", "cave"] }); // 본게임은 아직 시작 전입니다
+  assert.throws(() => go(G, "content", { id: "practice", content: { question: "가", truth: 1 } }), /연습/);
+  go(G, "next"); assert.equal(G.state.phase, "SKILL"); go(G, "next");
+  pub = E.publicState(G); assert.equal(pub.results[0].dec, 50); assert.equal(pub.show.truth, 59); assert.equal(pub.pace, 3);
+  go(G, "prev"); go(G, "next"); go(G, "next");
+  assert.deepEqual([G.state.phase, G.state.round, G.state.practice, G.state.r, G.caps, G.answers], ["RULES", 0, false, {}, [], []]);
+  assert.ok(E.ranking(G).every((t) => t.score === 0));
+  go(G, "next"); pub = E.publicState(G); assert.deepEqual([pub.practice, pub.round, pub.data.n], [false, 1, 32]);
+  go(G, "prev"); assert.equal(G.state.phase, "RULES"); go(G, "prev"); assert.equal(G.state.phase, "GUIDE");
+  until(G, "RESULTS"); assert.equal(E.resultTable(G)[1].filter((x) => x === "우리 100명").length, 1);
+});
+test("연습 문제: 건너뛰기, 되돌아가기, 처음부터, 끄기", () => {
+  for (const at of ["BRIEF", "MEET", "SKILL", "REVEAL"]) {
+    const G = game(); G.state.settings.practice = true; until(G, at); assert.ok(G.state.practice);
+    go(G, "skip"); assert.deepEqual([G.state.phase, G.state.practice, G.state.round, G.caps, G.answers], ["RULES", false, 0, [], []]); assert.throws(() => go(G, "skip"));
+  }
+  const G = game(); G.state.settings.practice = true; until(G, "BRIEF"); go(G, "prev"); assert.deepEqual([G.state.phase, G.state.round, G.state.practice], ["GUIDE", 0, false]);
+  until(G, "MEET"); assert.ok(!E.rehearse(G, G.state).state.practice); go(G, "restart"); assert.ok(!G.state.practice); assert.equal(G.state.phase, "LOBBY");
+  go(G, "content", { id: "practice", content: { question: "100일 가운데 비 오는 날", truth: "30" } }); until(G, "MEET"); assert.equal(E.publicState(G).data.question, "100일 가운데 비 오는 날"); assert.equal(G.state.r[1].truth, 30);
+  for (const truth of ["", 101, "가"]) assert.throws(() => { go(G, "restart"); go(G, "content", { id: "practice", content: { question: "가", truth } }); }, /정답/);
+  go(G, "settings", { settings: { ...G.state.settings, practice: false, pace: "4.5" } }); until(G, "RULES"); assert.equal(G.state.settings.pace, 4.5);
+  assert.throws(() => go(G, "settings", { settings: { ...G.state.settings, pace: 1 } }), /2~6/);
+  const old = game(); delete old.state.settings.practice; delete old.state.settings.pace; delete old.state.content.practice; until(old, "REVEAL"); assert.ok(old.state.practice); assert.equal(E.publicState(old).pace, 3); // 예전에 저장된 상태
 });
