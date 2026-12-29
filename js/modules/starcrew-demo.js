@@ -149,15 +149,15 @@
     wc_starcrew_survey(a) { me().survey = a.p_survey; },
     wc_starcrew_captain(a) {
       const g = G(), p = me(), n = g.state.round;
-      if (g.state.phase !== "BRIEF") no("대장은 회의 전에만 정할 수 있어요");
+      if (g.state.phase !== "BRIEF") no("출전자는 회의 전에만 정할 수 있어요");
       if (!a.p_on) return E.apply(g, { op: "giveup", round: n, team_no: p.team_no, pid: p.pid });
-      const pos = can(g, p) || no("지금은 대장으로 나갈 수 없어요. 다른 조원이 먼저 나섰을 수 있어요");
+      const pos = can(g, p) || no("지금은 출전자로 나갈 수 없어요. 다른 조원이 먼저 나섰을 수 있어요");
       E.apply(g, { op: pos === 1 ? "captain" : "cocaptain", round: n, team_no: p.team_no, pid: p.pid });
     },
     wc_starcrew_answer(a) {
       const g = G(), st = g.state, p = me(), id = E.missionNow(st).id, R = st.r[st.round];
       if (!["MEET", "SKILL"].includes(st.phase) || !open(st)) no("제출이 마감되었어요");
-      if (id === "values" ? posOf(g, p) === 1 : !posOf(g, p)) no("이번 라운드의 대장만 제출할 수 있어요");
+      if (id === "values" ? posOf(g, p) === 1 : !posOf(g, p)) no("이번 라운드의 출전자만 제출할 수 있어요");
       if (!E.validAnswer(id, a.p_data, st.content, R.n)) no("답을 다시 확인해 주세요");
       E.apply(g, { op: "answer", round: st.round, team_no: p.team_no, data: a.p_data, alt: a.p_alt, pid: p.pid });
     },
@@ -175,7 +175,7 @@
         return E.apply(g, { op: "aim", round: st.round, team_no: p.team_no, aim: a.p_team });
       }
       if (st.phase !== "SKILL" || !open(st)) no("능력 시간이 끝났어요");
-      if (posOf(g, p) !== 1) no("이번 라운드의 대장만 쓸 수 있어요");
+      if (posOf(g, p) !== 1) no("이번 라운드의 출전자만 쓸 수 있어요");
       if (x && x.info) no("능력은 이미 썼어요");
       E.apply(g, { op: "info", round: st.round, team_no: p.team_no, info: E.useSkill(g, p.team_no, p.sign, { team: a.p_team, a: a.p_a, b: a.p_b }) });
     },

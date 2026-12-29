@@ -27,7 +27,7 @@
     asking = false;
     if (again) { again = false; refresh(); }
   }
-  // 휴대폰에서 답이나 대장이 바뀌면 신호가 옵니다. 신호에는 내용이 없고, 다시 읽으라는 뜻만 있습니다.
+  // 휴대폰에서 답이나 출전자가 바뀌면 신호가 옵니다. 신호에는 내용이 없고, 다시 읽으라는 뜻만 있습니다.
   let room = null, again = false;
   const nudge = () => { if (asking) again = true; else refresh(); };
   function listen() {
@@ -148,7 +148,7 @@
     }
     if (st.phase === "BRIEF") {
       const none = Z.teams.filter((t) => !Z.caps.some((c) => c.team_no === t.no)).length;
-      if (none && !(await ctx.ask("대장을 정하지 않은 조가 " + none + "곳 있어요.\n지금 시작하면 자동으로 정해져요.", "회의 시작"))) return;
+      if (none && !(await ctx.ask("출전자를 정하지 않은 조가 " + none + "곳 있어요.\n지금 시작하면 자동으로 정해져요.", "회의 시작"))) return;
     }
     if (st.phase === "MEET" && left() > 0) {
       const none = (R.nos || []).filter((no) => !Z.answers.some((a) => a.team_no === no && a.sent)).length;
@@ -171,7 +171,7 @@
       h("div.between", h("h2", "조별 현황"), h("div.sub", st.phase === "VOTE" ? "투표 " + Z.voted + "명" : round ? "제출 " + data.filter((d) => d.a && d.a.sent).length + " / " + data.length + "개 조" : "입장 " + data.reduce((a, d) => a + d.ready, 0) + " / " + data.reduce((a, d) => a + d.total, 0) + "명")),
       data.length ? h("div.ca-board", ...data.map((d) => h("div.ca-team" + ((d.a && d.a.sent) || (!round && d.ready === d.total) ? ".on" : ""),
         h("div.between", h("b", d.t.name), h("span.sub", "접속 " + d.online + " · 입장 " + d.ready + "/" + d.total)),
-        change ? h("label.sub", "대장" + (d.co ? " (부대장 " + d.co + ")" : "") + (d.cap && d.off && Z.run === "live" ? " · 접속 안 됨" : ""), sel(d.t.name + " 대장", [["", "아직 없음", true], ...d.members], d.cap || "", (v, s) => { s.blur(); act("captain", { team_no: d.t.no, pid: v }, null, d.t.name + " 대장을 바꿨어요"); })) : null,
+        change ? h("label.sub", "출전자" + (d.co ? " (공동 출전자 " + d.co + ")" : "") + (d.cap && d.off && Z.run === "live" ? " · 접속 안 됨" : ""), sel(d.t.name + " 출전자", [["", "아직 없음", true], ...d.members], d.cap || "", (v, s) => { s.blur(); act("captain", { team_no: d.t.no, pid: v }, null, d.t.name + " 출전자를 바꿨어요"); })) : null,
         round ? h("div.ca-sent", d.a && d.a.sent ? "● " + d.a.text + (d.a.proxy ? " (대리)" : d.a.auto ? " (🎲 자동)" : "") : d.a && d.a.ranked ? "○ 순위 정함 · 답 기다리는 중" : auto ? "○ 고르는 중 · 안 내면 자동 선택" : "○ 미제출", d.a && d.a.aim ? h("div.sub", "◎ 능력으로 " + d.a.aim + " 지목") : null) : null,
         id === "excuse" && round && d.a && d.a.sent ? h("div.row-btns", ["VOTE", "REVEAL"].includes(st.phase) ? h("span.sub", d.votes + "표") : null, btn(".ghost.small", d.hidden ? "숨김 · 다시 보이기" : "이 변명 숨기기", (b) => act("hide", { team_no: d.t.no, on: !d.hidden }, b))) : null,
         write ? h("div.row-btns", btn(".ghost.small", "답 대신 입력", () => proxy(d, id, st)), d.clues ? btn(".ghost.small", "단서 다시 나누기", (b) => act("redeal", { team_no: d.t.no }, b, d.t.name + "에서 지금 접속한 사람에게 단서를 다시 나눴어요")) : null) : null))) : h("div.empty", "명단에 조가 없어요. '명단 · 조' 탭에서 먼저 조를 나눠 주세요."),
@@ -199,7 +199,7 @@
   const minutes = (st) => Math.round((690 + (st.settings.intro || 300) + st.plan.reduce((a, id) => { const m = E.mission(id); return a + 113 + st.settings.meet + m.extra + (m.info ? st.settings.skill : 0) + (id === "excuse" ? st.settings.vote : 0); }, 0)) / 60);
   function drawPlan(st) {
     const save = (plan, b) => act("plan", { plan }, b, "미션 순서를 저장했어요"), done = st.round, off = E.MISSIONS.filter((m) => !st.plan.includes(m.id));
-    fill(ui.order, [st.plan, st.round, st.phase, st.settings], () => [h("h2", "미션 순서"), h("div.sub", st.plan.length + "라운드 · 약 " + minutes(st) + "분. 시간이 모자라면 미션을 빼세요. 라운드가 조원 수보다 적으면 부대장이 함께 나가요."),
+    fill(ui.order, [st.plan, st.round, st.phase, st.settings], () => [h("h2", "미션 순서"), h("div.sub", st.plan.length + "라운드 · 약 " + minutes(st) + "분. 시간이 모자라면 미션을 빼세요. 라운드가 조원 수보다 적으면 공동 출전자가 함께 나가요."),
       ...st.plan.map((id, i) => { const m = E.mission(id), lock = i < done || st.phase === "RESULTS", swap = (j) => { const p = st.plan.slice(); [p[i], p[j]] = [p[j], p[i]]; return p; };
         return h("div.ca-plan", h("b", i + 1 + ". " + m.icon + " " + m.name), h("div.row-btns", btn(".ghost.small", "↑", (b) => save(swap(i - 1), b), { disabled: lock || i - 1 < done, "aria-label": m.name + " 위로" }), btn(".ghost.small", "↓", (b) => save(swap(i + 1), b), { disabled: lock || i === st.plan.length - 1, "aria-label": m.name + " 아래로" }), btn(".ghost.small", "빼기", (b) => save(st.plan.filter((x) => x !== id), b), { disabled: lock || st.plan.length < 2 }))); }),
       ...off.map((m) => h("div.ca-plan.off", h("b", m.icon + " " + m.name), h("div.row-btns", btn(".ghost.small", "넣기", (b) => save([...st.plan, m.id], b), { disabled: st.phase === "RESULTS" }))))]);
@@ -215,7 +215,7 @@
       const s = field(c.excuse.situation, "상황", 50), ws = c.excuse.words.map((x, i) => field(x, "단어 " + (i + 1), 10));
       let pick = c.hundred.pick, file = c.case.pick;
       return [h("h2", "미션 내용"), block("hundred", "입장할 때 세 가지를 모두 물어보고, 아래에서 고른 하나만 문제로 냅니다. '네 / 아니요'로 답할 수 있게 적어 주세요.", [...qs, h("label.sub", "문제로 낼 질문", sel("문제로 낼 질문", [0, 1, 2].map((i) => [i, i + 1 + "번 질문"]), pick, (v) => { pick = Number(v); }))], () => ({ questions: qs.map((x) => x.value), pick })),
-        block("values", "대장이 중요한 순서를 매길 5가지", vs, () => ({ items: vs.map((x) => x.value) })), block("island", "무인도에 가져갈 물건 6가지", is, () => ({ items: is.map((x) => x.value) })),
+        block("values", "출전자가 중요한 순서를 매길 5가지", vs, () => ({ items: vs.map((x) => x.value) })), block("island", "무인도에 가져갈 물건 6가지", is, () => ({ items: is.map((x) => x.value) })),
         block("excuse", "상황과 꼭 넣어야 할 단어 2개", [s, ...ws], () => ({ situation: s.value, words: ws.map((x) => x.value) })),
         block("case", "사건 3개 가운데 하나를 고르세요. 모두 단서 8개를 다 써야 풀리는 어려운 사건입니다. 막히는 조가 많으면 진행 중에 힌트를 띄울 수 있어요.", [h("label.sub", "사건", sel("사건", E.CASES.map((x, i) => [i, x.title]), file, (v) => { file = Number(v); }))], () => ({ pick: file }))];
     });
@@ -227,7 +227,7 @@
     const out = Z.people.filter((p) => !p.plays).length, none = Z.people.filter((p) => p.plays && p.sign == null);
     fill(ui.whoList, [list, out, none.length], () => [none.length ? h("div.sub.warn.ca-none", "별자리가 없는 사람 " + none.length + "명: " + none.slice(0, 12).map((p) => p.name).join(", ") + (none.length > 12 ? " …" : "") + ". 여기서 넣어 주세요. 비워 두면 본인이 휴대폰에서 한 번만 고를 수 있어요.") : null, ...Z.teams.map((t) => {
       const mine = list.filter((p) => p.team_no === t.no);
-      return mine.length ? h("div.ca-group", h("b", t.name), ...mine.map((p) => h("div.ca-person", h("span", h("i.ca-dot" + (p.online ? ".on" : ""), { title: p.online ? "접속 중" : "접속 안 됨" }), p.name, h("small", p.pid)), h("span.sub", (p.online ? "접속" : p.joined ? "끊김" : "미입장") + " · 대장 " + p.outs + "번"),
+      return mine.length ? h("div.ca-group", h("b", t.name), ...mine.map((p) => h("div.ca-person", h("span", h("i.ca-dot" + (p.online ? ".on" : ""), { title: p.online ? "접속 중" : "접속 안 됨" }), p.name, h("small", p.pid)), h("span.sub", (p.online ? "접속" : p.joined ? "끊김" : "미입장") + " · 출전 " + p.outs + "번"),
         h("div.row-btns", sel(p.name + "의 별자리", [["", "별자리 없음", true], ...E.SIGNS.map((s, i) => [i, s.icon + "\uFE0E " + s.name])], p.sign == null ? "" : p.sign, (v, s) => { s.blur(); act("sign", { pid: p.pid, sign: Number(v) }, null, p.name + "님의 별자리를 저장했어요"); }), btn(".ghost.small", "기기 해제", async (b) => { if (await ctx.ask(p.name + "님이 다른 휴대폰으로 다시 들어올 수 있게 할까요?", "해제")) act("unlink", { pid: p.pid }, b, "이제 다른 휴대폰으로 들어올 수 있어요"); }, { disabled: !p.joined })))))
         : null;
     }), out ? h("div.sub", "조가 없거나 운영진 조라서 게임에서 빠진 사람 " + out + "명") : null, !list.length ? h("div.empty", "해당하는 참가자가 없어요") : null]);

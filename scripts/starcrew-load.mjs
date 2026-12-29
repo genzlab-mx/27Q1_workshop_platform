@@ -106,8 +106,8 @@ class Phone {
     check(!/"(truth|ballots|peek|hidden|token|survey)":\s*(\d|\{|"|\[(true|false))/.test(all) || pub.phase === "REVEAL", "진행자만 아는 정보가 휴대폰에 전달됨");
     if (pub.phase === "REVEAL") return;
     check(!pub.results && !pub.show, "공개 전 결과가 전달됨");
-    check(!me.rank || me.role === 1, "대장의 순위가 조원에게 전달됨");
-    check(!(pub.mission === "values" && me.role === 1 && me.answer), "조원의 답이 대장에게 전달됨");
+    check(!me.rank || me.role === 1, "출전자의 순위가 조원에게 전달됨");
+    check(!(pub.mission === "values" && me.role === 1 && me.answer), "조원의 답이 출전자에게 전달됨");
     check(!me.clues || me.clues.length <= 8, "단서 수가 이상함");
   }
 }
@@ -139,14 +139,14 @@ try {
   for (let r = 1; r <= ROUNDS; r++) {
     await step("next"); await settle("미션 소개");
     await step("view");
-    check(view.caps.filter((c) => c.pos === 1).length === T, r + "라운드에 대장이 없는 조가 있음");
+    check(view.caps.filter((c) => c.pos === 1).length === T, r + "라운드에 출전자가 없는 조가 있음");
     await step("next"); await settle("회의");
     await step("view");
     view.caps.forEach((c) => { outs[c.pid] = (outs[c.pid] || 0) + 1; });
     const id = plan[r - 1], cap = phones.find((p) => p.me.role === 1), mate = phones.find((p) => p.team === cap.team && !p.me.role);
     const answer = (p, alt) => p.call("wc_starcrew_answer", { p_round: r, p_data: { v: p.pick(p.pub) }, p_alt: !!alt });
     check(view.answers.filter((a) => a.sent).length === T, r + "라운드에 제출하지 못한 조가 있음");
-    if (id !== "values") await answer(mate).then(() => check(false, "대장이 아닌데 제출됨"), () => {});
+    if (id !== "values") await answer(mate).then(() => check(false, "출전자가 아닌데 제출됨"), () => {});
     if (id === "case") for (let t = 1; t <= T; t++) check(new Set(phones.filter((p) => p.team === t).flatMap((p) => p.clues)).size === 8, "조에 단서 8개가 모두 나뉘지 않음");
     await step("next"); await settle("능력 · 투표");
     if (view.state.phase !== "REVEAL") { await step("next"); await settle("결과"); }

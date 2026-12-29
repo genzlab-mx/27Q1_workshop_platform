@@ -154,7 +154,7 @@ test("능력 고치기: 확인하고, 다음 라운드부터 적용하고, 다�
   assert.equal(E.publicState(G).skills[0].name, "낚아채기"); assert.match(E.skillOf(E.publicState(G).skills, 0).text, /25점/);
   go(G, "restart"); assert.equal(G.state.skills[0].fx, "steal"); go(G, "skills", { reset: true }); assert.deepEqual(G.state.skills, E.SKILLS);
 });
-test("대장이 바뀌면 지목을 지우고, 합계는 항상 맞는다", () => {
+test("출전자가 바뀌면 지목을 지우고, 합계는 항상 맞는다", () => {
   const G = game([8, 8, 8], ["cave"]); until(G, "MEET"); const c = E.capOf(G, 1, 1).pid;
   E.apply(G, { op: "aim", round: 1, team_no: 1, aim: 2 }); go(G, "captain", { team_no: 1, pid: G.people.find((p) => p.team_no === 1 && p.pid !== c).pid });
   assert.equal(E.answerOf(G, 1, 1).aim, null); until(G, "REVEAL");
@@ -199,7 +199,7 @@ test("변명 숨기기: 투표에서 빠지고 화면에도 나오지 않는다"
   go(G, "hide", { team_no: 2, on: true }); go(G, "next");
   assert.ok(!JSON.stringify(E.publicState(G)).includes("2 오리가")); assert.equal(G.state.r[1].results[1].dec, 10);
 });
-test("대장이 바뀌면 비밀 순위와 답을 지운다", () => {
+test("출전자가 바뀌면 비밀 순위와 답을 지운다", () => {
   const G = game([8, 8], ["values"]); until(G, "MEET"); const c = E.capOf(G, 1, 1).pid;
   E.apply(G, { op: "rank", round: 1, team_no: 1, rank: [0, 1, 2, 3, 4] }); go(G, "answer", { team_no: 1, text: "1 2 3 4 5" });
   go(G, "captain", { team_no: 1, pid: c }); assert.ok(E.answerOf(G, 1, 1).rank);

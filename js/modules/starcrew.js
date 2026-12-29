@@ -73,7 +73,7 @@
     const sig = JSON.stringify([skills, mine]);
     if (sig === guide.sig) return;
     guide.sig = sig;
-    guide.list.replaceChildren(h("p.c-sub", "내가 대장으로 나간 라운드에 내 능력을 쓸 수 있어요."),
+    guide.list.replaceChildren(h("p.c-sub", "내가 출전자로 나간 라운드에 내 능력을 쓸 수 있어요."),
       h("section.ci-el", ...E.SIGNS.map((_, k) => k).map((k) => { const s = skill(k); return h("div.ci-row" + (k === mine ? ".me" : ""), face(k), h("div", h("div.ci-name", h("b", E.SIGNS[k].name), k === mine ? h("em", "나") : null, h("span", day(E.SIGNS[k].from) + "~" + day(E.SIGNS[k].to))), h("div.ci-skill", s.name), h("p", s.text, s.info ? h("small", "숫자·선택을 겨루는 미션에서만") : null))); })));
   }
   let P = null;
@@ -127,7 +127,7 @@
       sync(me.now, sent);
       if (p.key !== asked) p.stale = true;
       else { p.me = me; p.meKey = asked; }
-      // 우리 조의 누군가 답·대장을 바꾸면 바로 다시 읽습니다. 100명이 한꺼번에 연결하지 않게 조금씩 나눕니다
+      // 우리 조의 누군가 답·출전자를 바꾸면 바로 다시 읽습니다. 100명이 한꺼번에 연결하지 않게 조금씩 나눕니다
       const team = me.team_no == null ? [] : ["t" + me.team_no];
       if (!p.room) { p.room = WS.rooms(() => { p.stale = true; p.wait = Date.now() + Math.random() * 150; }); setTimeout(() => { if (p.alive) { p.near = true; p.room.set(p.team || []); } }, Math.random() * 1500); }
       p.team = team;
@@ -211,7 +211,7 @@
   // 내 캐릭터 카드
   const myCard = (me) => { const s = E.SIGNS[me.sign], k = skill(me.sign); return box(face(me.sign, ".big"), h("div.c-role", s.title), h("div.c-title", s.name),
     h("div.c-skill", h("b", "능력 · " + k.name), h("span", k.text), k.info ? h("small", "우리 100명 · 용암 다리 · 이상한 무인도 · 욕심쟁이 동굴에서만 쓸 수 있어요") : null)); };
-  const crewList = (me, outs) => h("div.cc.left", h("h3", me.team_name + " 원정대"), h("div.c-crew", ...me.crew.map((x) => h("div" + (x.me ? ".me" : ""), face(x.sign), h("b", x.name), h("span", x.sign == null ? "별자리 고르는 중" : !x.ready ? "입장 전" : outs && x.now ? "이번 대장" : outs && x.outs ? "대장 " + x.outs + "번 ✓" : skill(x.sign).name)))), h("button.linklike", { type: "button", onclick: () => openGuide(P) }, "ⓘ 별자리 능력 한눈에 보기"));
+  const crewList = (me, outs) => h("div.cc.left", h("h3", me.team_name + " 원정대"), h("div.c-crew", ...me.crew.map((x) => h("div" + (x.me ? ".me" : ""), face(x.sign), h("b", x.name), h("span", x.sign == null ? "별자리 고르는 중" : !x.ready ? "입장 전" : outs && x.now ? "이번 출전자" : outs && x.outs ? "출전 " + x.outs + "번 ✓" : skill(x.sign).name)))), h("button.linklike", { type: "button", onclick: () => openGuide(P) }, "ⓘ 별자리 능력 한눈에 보기"));
   const missionCard = (pub, m) => box(h("div.c-round", pub.round + " / " + pub.rounds + " 라운드"), h("div.c-emoji", m.icon), h("div.c-title", m.name), h("p.c-sub", m.rule));
   const timerRow = (pub, label) => h("div.c-timer", h("span", label), h("b", { "data-timer": "1" }, clock(remain(pub))), pub.left != null ? h("em", "일시정지") : null);
 
@@ -229,18 +229,18 @@
   const SCENES = {
     LOBBY: (p, pub, me) => [myCard(me), crewList(me)],
     INTRO: (p, pub, me) => [timerRow(pub, "별자리 자기소개"), introCard(p, me), h("div.cc.left", h("h3", me.team_name + "의 별자리"), ...me.crew.filter((x) => x.sign != null).map((x) => h("div.c-mini", face(x.sign), h("div", h("b", x.name + (x.me ? " (나)" : "")), h("span", E.SIGNS[x.sign].name + " · " + E.TRAITS[x.sign].join(", "))))))],
-    GUIDE: (p, pub, me) => { const k = skill(me.sign); return [box(h("div.c-title", "점수는 이렇게 정해져요"), h("div.c-sum", h("span", h("b", "문제 점수"), "최대 50점"), h("i", "+"), h("span", h("b", "능력 점수"), "대장의 능력")), h("p.c-sub", "예를 들어 문제 30점에 능력 +10점이면 40점이에요. 라운드마다 대장으로 나간 사람의 능력만 쓸 수 있어요.")),
+    GUIDE: (p, pub, me) => { const k = skill(me.sign); return [box(h("div.c-title", "점수는 이렇게 정해져요"), h("div.c-sum", h("span", h("b", "문제 점수"), "최대 50점"), h("i", "+"), h("span", h("b", "능력 점수"), "출전자의 능력")), h("p.c-sub", "예를 들어 문제 30점에 능력 +10점이면 40점이에요. 라운드마다 출전자로 나간 사람의 능력만 쓸 수 있어요.")),
       h("div.cc.left", h("h3", "내 능력"), h("div.c-mini", face(me.sign), h("div", h("b", k.name + (k.gain ? " · " + k.gain : "")), h("span", k.text), h("span", KIND(k)[1])))),
       h("button.c-line", { type: "button", onclick: () => openGuide(p) }, "12개 별자리 능력 모두 보기")]; },
-    RULES: (p, pub, me) => [h("div.cc.left", h("h3", "작전 짜기: 누가 언제 나갈까요?"), h("p.c-sub", "라운드마다 한 명이 대장으로 나가고, 모두 한 번씩 나갑니다. 대장의 능력을 쓸 수 있으니 언제 나가면 좋을지 정해 보세요!"),
+    RULES: (p, pub, me) => [h("div.cc.left", h("h3", "작전 짜기: 누가 언제 나갈까요?"), h("p.c-sub", "라운드마다 한 명이 출전자로 나가고, 모두 한 번씩 나갑니다. 출전자의 능력을 쓸 수 있으니 언제 나가면 좋을지 정해 보세요!"),
       h("div.c-plan", ...pub.plan.map((id, i) => { const m = E.mission(id); return h("div", h("i", String(i + 1)), h("b", m.icon + " " + m.name), h("span", skill(me.sign).info && !m.info ? "내 능력 사용 불가" : "")); }))),
       h("div.cc.left", h("div.c-mini", face(me.sign), h("div", h("b", skill(me.sign).name), h("span", skill(me.sign).text)))), crewList(me)],
     BRIEF(p, pub, me) {
       const m = E.mission(pub.mission), cap = me.crew.find((x) => x.now === 1), co = me.crew.find((x) => x.now === 2);
       const go = (on) => act(p, pub, "captain", { p_on: on });
-      return [missionCard(pub, m), box(cap ? h("div.c-cap", face(cap.sign, ".mid"), h("div", h("span", "이번 대장"), h("b", cap.name + (cap.me ? " (나)" : "")), co ? h("span", "부대장 " + co.name + (co.me ? " (나)" : "")) : null)) : h("div.c-title", "이번 대장은\n누구인가요?"),
-        me.can === 1 ? h("button.c-gold", { type: "button", disabled: p.busy, onclick: () => go(true) }, "이번 대장은 나!")
-          : me.can === 2 ? [h("button.c-line", { type: "button", disabled: p.busy, onclick: () => go(true) }, "부대장으로 함께 나가기")] : null,
+      return [missionCard(pub, m), box(cap ? h("div.c-cap", face(cap.sign, ".mid"), h("div", h("span", "이번 출전자"), h("b", cap.name + (cap.me ? " (나)" : "")), co ? h("span", "공동 출전자 " + co.name + (co.me ? " (나)" : "")) : null)) : h("div.c-title", "이번 출전자는\n누구인가요?"),
+        me.can === 1 ? h("button.c-gold", { type: "button", disabled: p.busy, onclick: () => go(true) }, "이번 출전자는 나!")
+          : me.can === 2 ? [h("button.c-line", { type: "button", disabled: p.busy, onclick: () => go(true) }, "공동 출전자로 함께 나가기")] : null,
         me.role ? h("button.linklike", { type: "button", disabled: p.busy, onclick: () => go(false) }, "다른 조원에게 양보하기") : null,
         h("p.c-sub", cap ? m.captain : me.can ? "조원과 이야기하고 한 명만 눌러 주세요." : "아직 나가지 않은 조원이 나갈 차례예요.")), crewList(me, true)];
     },
@@ -270,11 +270,11 @@
       return [round, box(h("div.c-cap", face(r.sign, ".mid"), h("div", h("span", "우리 조 점수"), h("div.c-big" + (r.total < 0 ? ".minus" : ""), signed(r.total) + "점"))),
         h("div.c-sums", h("div", h("span", "문제 점수"), h("b", signed(r.dec))), h("div", h("span", "능력 점수"), h("b", signed(r.skill)))),
         h("p.c-sub", (r.auto ? "🎲 자동 선택: " : "") + r.text + (r.alt ? " (두 번째 답으로 득점!)" : "")), r.notes.length ? h("div.c-notes", ...r.notes.map((n) => h("div", h("span", n.t), h("b" + (n.p < 0 ? ".minus" : ""), n.p ? signed(n.p) : "–")))) : null, h("div.c-state.on", "누적 " + rank.score + "점 · " + rank.rank + "위")),
-        m.id === "values" && me.rank ? box(h("h3", "대장의 진짜 순위"), h("div.c-cmp", ...me.rank.map((x, i) => { const g = me.answer ? me.answer.v[i] : null; return h("div" + (g === x ? ".ok" : ""), h("i", i + 1 + "위"), h("b", pub.data.items[x]), h("span", g === x ? "✓ 맞힘" : g == null ? "–" : "우리: " + pub.data.items[g])); }))) : null];
+        m.id === "values" && me.rank ? box(h("h3", "출전자의 진짜 순위"), h("div.c-cmp", ...me.rank.map((x, i) => { const g = me.answer ? me.answer.v[i] : null; return h("div" + (g === x ? ".ok" : ""), h("i", i + 1 + "위"), h("b", pub.data.items[x]), h("span", g === x ? "✓ 맞힘" : g == null ? "–" : "우리: " + pub.data.items[g])); }))) : null];
     },
-    RESULTS: (p, pub, me) => [box(face(me.sign, ".big"), h("div.c-title", me.name + " 대장의 기록"), (me.mine || []).length ? h("div.c-plan", ...me.mine.map((x) => h("div.good", h("i", "★"), h("b", E.mission(x.mission).icon + " " + E.mission(x.mission).name), h("span"), h("span", signed(x.total) + "점")))) : h("p.c-sub", "이번에는 응원 대장이었어요!")), h("p.c-sub.center", "앞쪽 화면에서 시상을 봐 주세요!")],
+    RESULTS: (p, pub, me) => [box(face(me.sign, ".big"), h("div.c-title", me.name + " 님의 출전 기록"), (me.mine || []).length ? h("div.c-plan", ...me.mine.map((x) => h("div.good", h("i", "★"), h("b", E.mission(x.mission).icon + " " + E.mission(x.mission).name), h("span"), h("span", signed(x.total) + "점")))) : h("p.c-sub", "이번에는 응원을 맡았어요!")), h("p.c-sub.center", "앞쪽 화면에서 시상을 봐 주세요!")],
   };
-  const capRow = (cap, me, m) => { const co = me.crew.find((x) => x.now === 2); return h("div.c-caprow", face(cap.sign), h("b", me.role === 1 ? "내가 이번 대장!" : "대장 " + cap.name), h("span", (co ? "부대장 " + co.name + " · " : "") + skill(cap.sign).name + (skill(cap.sign).info && !m.info ? " (이번엔 사용 불가)" : ""))); };
+  const capRow = (cap, me, m) => { const co = me.crew.find((x) => x.now === 2); return h("div.c-caprow", face(cap.sign), h("b", me.role === 1 ? "내가 이번 출전자!" : "출전자 " + cap.name), h("span", (co ? "공동 출전자 " + co.name + " · " : "") + skill(cap.sign).name + (skill(cap.sign).info && !m.info ? " (이번엔 사용 불가)" : ""))); };
 
   // ── 미션마다의 답 고르기. set(v) 로 고른 값을 바꿉니다 ──
   const opt = (label, on, fn, sub, cls) => h("button.c-opt" + (cls || ""), { type: "button", "aria-pressed": String(!!on), onclick: fn }, h("b", label), sub ? h("span", sub) : null);
@@ -334,7 +334,7 @@
     basic(p, pub, me, is, m) {
       const nego = m.id === "nego" ? negoBox(pub, me) : null;
       if (!is.open) return [nego, over(me, pub, m)];
-      return me.role ? [nego, answerBox(p, pub, me, m)] : [nego, waitBox(p, pub, me, m, "조원과 의논하면 대장이 제출해요.")];
+      return me.role ? [nego, answerBox(p, pub, me, m)] : [nego, waitBox(p, pub, me, m, "조원과 의논하면 출전자가 제출해요.")];
     },
     values(p, pub, me, is, m) {
       if (!is.open) return [over(me, pub, m)];
@@ -344,14 +344,14 @@
         return [box(h("div.c-title", "나에게 중요한\n순서는?"), h("p.c-sub", "솔직하게, 화면은 가리고! 힌트를 주면 안 돼요."), ...order(pub.data.items, v, (x) => { p.form.rank = x; draw(p); }),
           h("button.c-gold", { type: "button", disabled: v.length < 5 || kept || p.busy, onclick: () => act(p, pub, "rank", { p_rank: v }, () => { delete p.form.rank; }) }, p.busy ? "보내는 중…" : kept ? "✓ 비밀 순위 저장됨" : "비밀 순위 정하기"))];
       }
-      if (!me.ranked) return [say("대장이 순위를 정하는 중", "그동안 대장이 뭘 중요하게 여길지\n조원끼리 이야기해 보세요!"), box(h("div.c-tags", ...pub.data.items.map((x) => h("span", x))))];
-      return [answerBox(p, pub, me, m), h("p.c-sub.center", "대장을 뺀 조원 가운데 한 명이 대표로 내면 돼요.")];
+      if (!me.ranked) return [say("출전자가 순위를 정하는 중", "그동안 출전자가 뭘 중요하게 여길지\n조원끼리 이야기해 보세요!"), box(h("div.c-tags", ...pub.data.items.map((x) => h("span", x))))];
+      return [answerBox(p, pub, me, m), h("p.c-sub.center", "출전자를 뺀 조원 가운데 한 명이 대표로 내면 돼요.")];
     },
     case(p, pub, me, is, m) {
       const d = pub.data, clues = me.clues || [];
       const mine = h("div.cc.left.c-clue", h("h3", "🔎 나만 아는 단서"), ...(clues.length ? clues.map((x) => h("p", x)) : [h("p.c-sub", "나에게 온 단서가 없어요. 조원의 단서를 정리해 주세요!")]), h("p.c-sub", "화면은 보여 주지 말고 말로만 알려 주세요."));
       const facts = h("div.cc.left", h("h3", d.title), h("p.c-sub", "다섯 사람이 다섯 층에 한 명씩, 물건도 하나씩 들고 있었어요. " + E.josa(d.snack, "이", "가") + " 사라진 층에 있던 사람이 범인!"), d.hint ? h("div.c-state.on", "💡 " + d.hint) : null, memo(p, d));
-      return [mine, facts, !is.open ? over(me, pub, m) : me.role ? answerBox(p, pub, me, m) : waitBox(p, pub, me, m, "추리가 끝나면 대장이 범인과 장소를 지목해요.")];
+      return [mine, facts, !is.open ? over(me, pub, m) : me.role ? answerBox(p, pub, me, m) : waitBox(p, pub, me, m, "추리가 끝나면 출전자가 범인과 장소를 지목해요.")];
     },
   };
   // 내 휴대폰에만 남는 추리 메모
@@ -363,14 +363,14 @@
   function negoBox(pub, me) {
     const g = (pub.data.groups.find((x) => x.includes(me.team_no)) || []).filter((x) => x !== me.team_no).map((x) => nameOf(pub, x));
     return box(h("div.c-round", "협상 상대"), h("div.c-title", g.join(" · ") || "없음"), h("div.c-pay", h("div", h("b", "모두 나누기"), h("span", "30점씩")), h("div", h("b", "한 조만 독차지"), h("span", "그 조 50점, 나머지 0점")), h("div", h("b", "둘 이상 독차지"), h("span", "모두 0점"))),
-      h("p.c-sub", "먼저 조원끼리 작전을 짜고, 대장끼리 만나 1분 협상한 뒤 조로 돌아와 결정하세요. 약속은 지켜도, 깨도 됩니다!"));
+      h("p.c-sub", "먼저 조원끼리 작전을 짜고, 출전자끼리 만나 1분 협상한 뒤 조로 돌아와 결정하세요. 약속은 지켜도, 깨도 됩니다!"));
   }
   // 다른 조를 지목하는 능력. 회의하는 동안 몇 번이든 바꿀 수 있습니다.
   const aimed = (pub, me) => (me.aim == null ? null : nameOf(pub, me.aim));
   const skillHead = (cap, s) => h("div.c-mini", face(cap.sign), h("div", h("b", "능력 · " + s.name), h("span", s.text)));
   function aimBox(p, pub, me, is, cap, s) {
     const who = aimed(pub, me);
-    if (me.role !== 1 || !is.open) return box(skillHead(cap, s), h("div.c-state" + (who ? ".on" : ""), who ? "◎ " + who + " 지목" : is.open ? "대장이 어느 조를 지목할까요? 함께 의논해 주세요" : "아무 조도 지목하지 않았어요"));
+    if (me.role !== 1 || !is.open) return box(skillHead(cap, s), h("div.c-state" + (who ? ".on" : ""), who ? "◎ " + who + " 지목" : is.open ? "출전자가 어느 조를 지목할까요? 함께 의논해 주세요" : "아무 조도 지목하지 않았어요"));
     return box(skillHead(cap, s), h("div.c-tags.btns", ...pub.playing.filter((x) => x !== me.team_no).map((x) => h("button", { type: "button", disabled: p.busy, "aria-pressed": String(me.aim === x), onclick: () => act(p, pub, "skill", { p_team: x, p_a: null, p_b: null }) }, nameOf(pub, x)))),
       h("div.c-state" + (who ? ".on" : ""), who ? "◎ " + who + " 지목 완료 (마감 전까지 바꿀 수 있어요)" : "지목할 조를 눌러 주세요. 안 누르면 능력을 못 써요!"));
   }
@@ -384,7 +384,7 @@
     const head = [skillHead(cap, s)];
     if (me.info) return box(...head, h("div.c-info", me.info), h("p.c-sub", "회의가 끝난 순간의 답이에요. 그 뒤에 바뀌었을 수도 있어요!"));
     if (!s.info) return box(...head, h("p.c-sub", s.own ? "진행자의 안내에 따라 써 주세요." : "이 능력은 점수를 계산할 때 저절로 적용돼요."));
-    if (me.role !== 1) return box(...head, h("p.c-sub", "대장이 능력을 쓸 수 있어요. 함께 의논해 주세요!"));
+    if (me.role !== 1) return box(...head, h("p.c-sub", "출전자가 능력을 쓸 수 있어요. 함께 의논해 주세요!"));
     if (!is.open) return box(...head);
     if (s.fx === "alt") return answerBox(p, pub, me, m, true);
     if (s.fx === "danger") return box(...head, h("button.c-line", { type: "button", disabled: p.busy, onclick: () => use({}) }, "위험한 선택 보기"));
@@ -444,7 +444,7 @@
     }
     if (v.live && v.board) v.live(v.board, pub);
   }
-  // 조마다 한 칸. set(b) 가 대장 얼굴과 글자를 고칩니다.
+  // 조마다 한 칸. set(b) 가 출전자 얼굴과 글자를 고칩니다.
   function teamCells(pub, text) {
     const cells = {}, list = pub.playing ? pub.teams.filter((t) => pub.playing.includes(t.no)) : pub.teams;
     const el = h("div.cs-teams", ...list.map((t) => { const c = (cells[t.no] = h("div.cs-team", h("i"), h("span", t.name), h("b"))); return c; }));
@@ -465,7 +465,7 @@
     switch (pub.mission) {
       case "hundred": return [h("div.cs-q", "“" + d.question + "”"), h("div.cs-text", "설문에 답한 " + d.n + "명 가운데 몇 명일까요?")];
       case "lava": return [h("div.cs-q.small", "어느 다리로 건널까요?"), chips(E.LAVA.map((x) => ({ t: x + "점", cls: ".lava" }))), h("div.cs-text", d.limit + "개 조 이상이 고른 다리는 무너져 0점!")];
-      case "values": return [h("div.cs-q.small", "우리 대장에게 중요한 순서는?"), chips(d.items.map((x) => ({ t: x }))), h("div.cs-text", "대장은 힌트 금지! 맞은 순위 하나에 10점")];
+      case "values": return [h("div.cs-q.small", "우리 출전자에게 중요한 순서는?"), chips(d.items.map((x) => ({ t: x }))), h("div.cs-text", "출전자는 힌트 금지! 맞은 순위 하나에 10점")];
       case "island": return [h("div.cs-q.small", "무인도에 가져갈 물건 3개는?"), chips(d.items.map((x) => ({ t: x }))), h("div.cs-text", "다른 조도 많이 고른 물건일수록 높은 점수")];
       case "excuse": return [h("div.cs-text.big", "이런! " + d.situation), h("div.cs-q", "‘" + d.words.join("’ + ‘") + "’"), h("div.cs-text", "두 단어를 모두 넣어 한 문장으로 변명하세요")];
       case "cave": return [h("div.cs-q.small", "몇 층까지 내려갈까요?"), chips([1, 2, 3, 4, 5].map((x) => ({ t: x + "층", s: x * 10 + "점" }))), h("div.cs-text", "가장 깊이 내려간 조들은 모두 0점!")];
@@ -484,13 +484,13 @@
       case "case": return h("div.cs-q.small", "범인은 ", h("em", s.answer), " · 완벽히 맞힌 조 " + s.right + "곳");
       case "nego": return h("div.cs-q.small", "나누기 ", h("em", s.share + "개 조"), " · 독차지 ", h("em", s.steal + "개 조"));
       case "excuse": return h("div.cs-lines", ...(s.lines.length ? s.lines.map((x, i) => h("div" + (i ? "" : ".top"), h("b", "“" + x.text + "”"), h("span", x.team + " · " + x.votes + "표"))) : [h("div", "제출된 변명이 없어요")]));
-      default: return h("div.cs-q.small", "조원들은 대장의 마음을 얼마나 알고 있었을까요?");
+      default: return h("div.cs-q.small", "조원들은 출전자의 마음을 얼마나 알고 있었을까요?");
     }
   }
 
   // ── 능력 연출 ──
   const EMOJI = { duel: "⚔️", steal: "🪝", swap: "🔀", share: "⚖️", ally: "🤝", copy: "🪞", bet: "🔮", shield: "🛡️", floor: "🧱", baton: "📣", top: "👑", comfort: "🌱", neighbor: "💛", plus: "✨", gamble: "🎯" };
-  const sayAct = (pub, a) => [face(a.sign), h("div", h("span", nameOf(pub, a.no) + (a.fx === "baton" ? " 지난 대장의 " : "의 ") + "능력 "), h("b", (EMOJI[a.fx] || "✨") + " " + a.sk)), h("strong", a.t + (/[!?요]$/.test(a.t) ? "" : "!"))];
+  const sayAct = (pub, a) => [face(a.sign), h("div", h("span", nameOf(pub, a.no) + (a.fx === "baton" ? " 지난 출전자의 " : "의 ") + "능력 "), h("b", (EMOJI[a.fx] || "✨") + " " + a.sk)), h("strong", a.t + (/[!?요]$/.test(a.t) ? "" : "!"))];
   // 한 능력: 알림 → 움직임(20%) → 점수 반영(66%)
   function playAct(v, wrap, rows, a, time, land) {
     const A = rows[a.no], T = a.to != null && a.to !== a.no ? rows[a.to] : null, later = (ms, fn) => v.fx.push(setTimeout(() => { if (wrap.isConnected) fn(); }, ms));
@@ -553,18 +553,18 @@
     INTRO: (v, pub) => [h("div.cs-intro", h("div", h("div.cs-title.mid", "나는 어떤 별자리일까요?"), h("div.cs-text", "① 이름과 별자리  ② 키워드가 나와 ", h("b.gold", "맞다 · 아니다"), "  ③ 그렇게 생각한 사례 하나")), h("div.cs-timer", { "data-timer": "1" }, clock(remain(pub)))),
       h("div.cs-traits", ...E.SIGNS.map((s, i) => h("div", face(i), h("b", s.name), h("em", s.title), h("div", ...E.TRAITS[i].map((w) => h("span", w)))))),
       h("div.cs-eyebrow", "“‘추진력’은 저와 맞아요. 어제도 점심 메뉴를 3초 만에 골랐거든요!”")],
-    GUIDE: () => [h("div.cs-title.mid", "대장의 별자리 능력으로 점수가 바뀌어요"),
-      h("div.cs-sumrow", h("span", h("b", "문제 점수"), " 최대 50점"), h("i", "+"), h("span", h("b", "능력 점수"), " 대장의 능력"), h("i", "="), h("span", h("b", "라운드 점수"), " 예) 30 + 10 = 40점")),
+    GUIDE: () => [h("div.cs-title.mid", "출전자의 별자리 능력으로 점수가 바뀌어요"),
+      h("div.cs-sumrow", h("span", h("b", "문제 점수"), " 최대 50점"), h("i", "+"), h("span", h("b", "능력 점수"), " 출전자의 능력"), h("i", "="), h("span", h("b", "라운드 점수"), " 예) 30 + 10 = 40점")),
       h("div.cs-skills", ...E.SIGNS.map((s, i) => { const k = skill(i); return h("div", face(i), h("div", h("small", s.name + " · " + KIND(k)[0]), h("div.t", h("b", k.name), k.gain ? h("em", k.gain) : null), h("p", k.text))); })),
       h("div.cs-kinds", h("span", h("b", "◎ 지목"), " 회의 중 다른 조를 골라요"), h("span", h("b", "💡 정보"), " 힌트를 보고 답을 고쳐요"), h("span", h("b", "⚡ 자동"), " 조건이 맞으면 저절로"), h("span", "점수를 빼앗겨도 0점 아래로는 안 내려가요"))],
     RULES: (v, pub) => [h("div.cs-title.mid", "누가 어떤 미션에 나갈까요?"), h("div.cs-board", ...pub.plan.map((id, i) => { const m = E.mission(id); return h("div", h("i", String(i + 1)), h("span", m.icon), h("b", m.name)); })),
-      h("div.cs-sumrow", h("span", h("b", "문제 점수"), " 최대 50점"), h("i", "+"), h("span", h("b", "능력 점수"), " 대장의 별자리 능력")),
-      h("div.cs-text", "라운드마다 한 명이 대장으로! 모두 한 번씩 나갑니다")],
+      h("div.cs-sumrow", h("span", h("b", "문제 점수"), " 최대 50점"), h("i", "+"), h("span", h("b", "능력 점수"), " 출전자의 별자리 능력")),
+      h("div.cs-text", "라운드마다 한 명이 출전자로! 모두 한 번씩 나갑니다")],
     BRIEF(v, pub, before) {
       if (before && before.round !== pub.round) v.sound.play("flip");
       const m = E.mission(pub.mission), T = teamCells(pub, (t) => [t.cap == null ? "" : "✓", t.cap != null]);
       v.live = (b) => T.set(b);
-      return [h("div.cs-brief", h("div.cs-emoji", m.icon), h("div", tags(pub), h("div.cs-title", m.name), h("div.cs-text.big", m.ask), h("div.cs-text", m.rule))), h("div.cs-eyebrow", "이번 대장은 휴대폰에서 “이번 대장은 나!”"), T.el];
+      return [h("div.cs-brief", h("div.cs-emoji", m.icon), h("div", tags(pub), h("div.cs-title", m.name), h("div.cs-text.big", m.ask), h("div.cs-text", m.rule))), h("div.cs-eyebrow", "이번 출전자는 휴대폰에서 “이번 출전자는 나!”"), T.el];
     },
     MEET(v, pub) {
       const T = teamCells(pub, (t) => [t.sent ? "제출" : "", t.sent]);
@@ -574,7 +574,7 @@
     SKILL(v, pub) {
       const T = teamCells(pub, (t) => [t.sent ? "제출" : "", t.sent]);
       v.live = (b) => T.set(b);
-      return [tags(pub), h("div.cs-title", "✨ 능력 시간"), h("div.cs-timer.huge", { "data-timer": "1" }, clock(remain(pub))), h("div.cs-text.big", "대장은 능력을 쓰고, 마지막으로 답을 고칠 수 있어요"), T.el];
+      return [tags(pub), h("div.cs-title", "✨ 능력 시간"), h("div.cs-timer.huge", { "data-timer": "1" }, clock(remain(pub))), h("div.cs-text.big", "출전자는 능력을 쓰고, 마지막으로 답을 고칠 수 있어요"), T.el];
     },
     VOTE(v, pub) {
       const n = h("b");
@@ -643,7 +643,7 @@
       if (before && before.award !== n) v.sound.play("good");
       if (!n) return [h("div.cs-cast.row", ...E.SIGNS.map((s, i) => h("div", face(i)))), h("div.cs-title.huge", "시상식"), h("div.cs-text.big", "원정대 여러분, 수고하셨습니다!")];
       const head = h("div.cs-title", { captain: "👑 ", excuse: "🦆 ", team: "🏆 " }[id] + E.AWARD_NAMES[id]), list = A[id];
-      if (id === "captain") return [head, h("div.cs-top" + (list.length > 4 ? ".many" : ""), ...(list.length ? list.slice(0, 12).map((r) => h("div" + (r.rank === 1 ? ".top" : ""), h("i", r.rank + "위"), face(r.sign), h("b", r.name), h("span", r.team + " · " + r.mission), h("em", r.score + "점"))) : [h("div.cs-text.big", "점수를 얻은 대장이 없어요")])), list.length > 12 ? h("div.cs-text", "외 " + (list.length - 12) + "명") : null];
+      if (id === "captain") return [head, h("div.cs-top" + (list.length > 4 ? ".many" : ""), ...(list.length ? list.slice(0, 12).map((r) => h("div" + (r.rank === 1 ? ".top" : ""), h("i", r.rank + "위"), face(r.sign), h("b", r.name), h("span", r.team + " · " + r.mission), h("em", r.score + "점"))) : [h("div.cs-text.big", "점수를 얻은 출전자가 없어요")])), list.length > 12 ? h("div.cs-text", "외 " + (list.length - 12) + "명") : null];
       if (id === "excuse") return [head, ...(list.length ? [h("div.cs-q", "“" + list[0].text + "”"), h("div.cs-text.big", list[0].team + " · " + list[0].votes + "표")] : [h("div.cs-text.big", "공개할 변명이 없어요")])];
       return [head, h("div.cs-final" + (list.length > 6 ? ".two" : ""), ...list.map((r) => h("div" + (r.rank === 1 ? ".top" : ""), h("i", r.rank + "위"), h("span", r.name), h("b", r.score + "점"))))];
     },

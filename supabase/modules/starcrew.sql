@@ -4,7 +4,7 @@
 -- 여러 번 실행해도 안전합니다. 별자리와 진행 상태는 지우지 않습니다.
 --
 -- run: 'live' 실제 게임 / 'rehearsal' 리허설. 두 자료는 서로 섞이지 않습니다.
--- 정답, 단서, 대장의 순위, 다른 조의 답은 여기에만 있고, 공개 키로는 아래 wc_starcrew_ 함수가 돌려주는 것만 볼 수 있습니다.
+-- 정답, 단서, 출전자의 순위, 다른 조의 답은 여기에만 있고, 공개 키로는 아래 wc_starcrew_ 함수가 돌려주는 것만 볼 수 있습니다.
 -- =====================================================================
 
 -- 1) 테이블 -------------------------------------------------------------
@@ -35,7 +35,7 @@ create table if not exists public.starcrew_caps (
   run     text not null,
   round   integer not null,
   team_no integer not null,
-  pos     integer not null check (pos in (1, 2)),   -- 1 대장, 2 부대장(9명 이상인 조)
+  pos     integer not null check (pos in (1, 2)),   -- 1 출전자, 2 공동 출전자(9명 이상인 조)
   pid     text not null,
   primary key (run, round, team_no, pos),
   unique (run, round, pid),
@@ -48,7 +48,7 @@ create table if not exists public.starcrew_answers (
   team_no integer not null,
   data    jsonb,          -- 답 {"v": …}
   alt     jsonb,          -- 능력 '답 두 개'의 두 번째 답
-  rank    jsonb,          -- 대장의 가치관 순위
+  rank    jsonb,          -- 출전자의 가치관 순위
   info    text,           -- 능력으로 알아낸 것
   aim     integer,        -- 능력으로 지목한 조
   pid     text,           -- 비어 있으면 진행자가 대신 입력
@@ -108,7 +108,7 @@ language sql stable set search_path = '' as $$
     from public.starcrew_players z where p_run = 'rehearsal' and z.run = 'rehearsal';
 $$;
 
--- 우리 조원과 대장으로 나간 횟수. ready: 지금 게임에 들어와 있는 사람(별자리가 있고 입장함)
+-- 우리 조원과 출전자로 나간 횟수. ready: 지금 게임에 들어와 있는 사람(별자리가 있고 입장함)
 create or replace function public.starcrew_team(p_run text, p_team integer, p_round integer)
 returns table (pid text, uid uuid, name text, sign integer, ready boolean, before integer, now integer)
 language sql stable set search_path = '' as $$
@@ -118,7 +118,7 @@ language sql stable set search_path = '' as $$
     from public.starcrew_people(p_run) x where x.team_no = p_team;
 $$;
 
--- 지금 대장(1)이나 부대장(2)으로 나설 수 있으면 그 번호, 아니면 null
+-- 지금 출전자(1)이나 공동 출전자(2)으로 나설 수 있으면 그 번호, 아니면 null
 create or replace function public.starcrew_can(p_run text, p_team integer, p_round integer, p_rounds integer, p_pid text)
 returns integer language sql stable set search_path = '' as $$
   with t as (select * from public.starcrew_team(p_run, p_team, p_round) where ready), me as (select * from t where pid = p_pid)
@@ -243,7 +243,7 @@ begin
   end if;
   if phase in ('MEET', 'SKILL', 'VOTE', 'REVEAL') then
     select * into a from public.starcrew_answers x where x.run = r and x.round = n and x.team_no = me.team_no;
-    -- 가치관 순위: 결과가 나오기 전에는 대장에게 조의 답을, 조원에게 대장의 순위를 보이지 않습니다
+    -- 가치관 순위: 결과가 나오기 전에는 출전자에게 조의 답을, 조원에게 출전자의 순위를 보이지 않습니다
     out := out || jsonb_build_object('sent', a.data is not null, 'ranked', a.rank is not null, 'info', a.info, 'alt', a.alt, 'aim', a.aim,
       'answer', case when m = 'values' and role = 1 and phase <> 'REVEAL' then null else a.data end,
       'rank', case when role = 1 or phase = 'REVEAL' then a.rank end);
@@ -331,7 +331,7 @@ begin
 end;
 $$;
 
--- "이번 대장은 나!" (p_on = false 이면 양보). 먼저 누른 사람이 대장입니다.
+-- "이번 출전자는 나!" (p_on = false 이면 양보). 먼저 누른 사람이 출전자입니다.
 create or replace function public.wc_starcrew_captain(p_knox_id text, p_token text, p_round integer, p_on boolean)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
@@ -339,7 +339,7 @@ declare
   p integer;
 begin
   if c ->> 'phase' <> 'BRIEF' then
-    raise exception '대장은 회의 전에만 정할 수 있어요';
+    raise exception '출전자는 회의 전에만 정할 수 있어요';
   end if;
   if not coalesce(p_on, true) then
     delete from public.starcrew_caps where run = c ->> 'run' and round = p_round and pid = c ->> 'who';
@@ -349,7 +349,7 @@ begin
       insert into public.starcrew_caps (run, round, team_no, pos, pid) values (c ->> 'run', p_round, (c ->> 'my_team')::integer, p, c ->> 'who') on conflict do nothing;
     end if;
     if p is null or not found then
-      raise exception '지금은 대장으로 나갈 수 없어요. 다른 조원이 먼저 나섰을 수 있어요';
+      raise exception '지금은 출전자로 나갈 수 없어요. 다른 조원이 먼저 나섰을 수 있어요';
     end if;
   end if;
   return public.wc_starcrew_me(p_knox_id, p_token);
@@ -373,12 +373,12 @@ begin
   end if;
   if m = 'values' then
     if (c ->> 'role')::integer = 1 then
-      raise exception '대장은 순위를 맞힐 수 없어요';
+      raise exception '출전자는 순위를 맞힐 수 없어요';
     elsif not exists (select 1 from public.starcrew_answers a where a.run = c ->> 'run' and a.round = p_round and a.team_no = no and a.rank is not null) then
-      raise exception '대장이 아직 순위를 정하지 않았어요';
+      raise exception '출전자가 아직 순위를 정하지 않았어요';
     end if;
   elsif (c ->> 'role')::integer = 0 then
-    raise exception '이번 라운드의 대장만 제출할 수 있어요';
+    raise exception '이번 라운드의 출전자만 제출할 수 있어요';
   end if;
   if not coalesce(public.starcrew_valid(m, d, content, (c -> 'data' ->> 'n')::integer), false) then
     raise exception '답을 다시 확인해 주세요';
@@ -397,7 +397,7 @@ begin
 end;
 $$;
 
--- 대장의 가치관 순위. 조원이 답을 낸 뒤에는 바꿀 수 없습니다.
+-- 출전자의 가치관 순위. 조원이 답을 낸 뒤에는 바꿀 수 없습니다.
 create or replace function public.wc_starcrew_rank(p_knox_id text, p_token text, p_round integer, p_rank jsonb)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
@@ -406,7 +406,7 @@ begin
   if c ->> 'phase' <> 'MEET' or c ->> 'mission' <> 'values' or not public.starcrew_open(c) then
     raise exception '제출이 마감되었어요';
   elsif (c ->> 'role')::integer <> 1 then
-    raise exception '이번 라운드의 대장만 정할 수 있어요';
+    raise exception '이번 라운드의 출전자만 정할 수 있어요';
   elsif not coalesce(public.starcrew_valid('values', jsonb_build_object('v', p_rank), null, null), false) then
     raise exception '5개의 순서를 모두 정해 주세요';
   end if;
@@ -439,7 +439,7 @@ begin
     if c ->> 'phase' not in ('MEET', 'SKILL') or not public.starcrew_open(c) then
       raise exception '지목이 마감되었어요';
     elsif (c ->> 'role')::integer <> 1 then
-      raise exception '이번 라운드의 대장만 쓸 수 있어요';
+      raise exception '이번 라운드의 출전자만 쓸 수 있어요';
     elsif p_team is null or p_team::text = no or not coalesce((c -> 'playing') @> to_jsonb(p_team), false) or not coalesce((c -> 'playing') @> to_jsonb(no::integer), false) then
       raise exception '다른 조를 골라 주세요';
     end if;
@@ -450,7 +450,7 @@ begin
   if c ->> 'phase' <> 'SKILL' or not public.starcrew_open(c) then
     raise exception '능력 시간이 끝났어요';
   elsif (c ->> 'role')::integer <> 1 then
-    raise exception '이번 라운드의 대장만 쓸 수 있어요';
+    raise exception '이번 라운드의 출전자만 쓸 수 있어요';
   end if;
   select x.state into s from public.starcrew_state x where x.run = c ->> 'run';
   if fx = 'spy' then

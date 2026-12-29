@@ -261,6 +261,7 @@
 .m-starcrew .cs-final span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .m-starcrew .cs-final .top, .m-starcrew .cs-top .top { background: var(--gold); border-color: var(--gold); color: #000; }
 .m-starcrew .cs-top { display: flex; flex-wrap: wrap; justify-content: center; gap: 28px; max-width: 1720px; }
+.m-starcrew .cs-top span { word-break: keep-all; }
 .m-starcrew .cs-top > div { width: 380px; padding: 36px 20px; border-radius: 28px; background: rgba(255, 255, 255, 0.06); border: 2px solid rgba(255, 255, 255, 0.14); display: flex; flex-direction: column; gap: 10px; font-size: 32px; animation: rise 0.6s both; }
 .m-starcrew .cs-top b { font-size: 60px; font-weight: 800; letter-spacing: -0.04em; overflow-wrap: anywhere; }
 .m-starcrew .cs-top.many > div { width: 268px; padding: 18px 12px; font-size: 24px; gap: 4px; }

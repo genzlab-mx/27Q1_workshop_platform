@@ -419,7 +419,7 @@ Deno.serve(async (req) => {
 (function (root) {
   // 마지막 두 칸은 처음에 끼워 둔 능력(FX)과 점수. 진행자가 관리 화면에서 바꿀 수 있습니다.
   const SIGNS = [
-    ["aries", "♈", "양자리", 321, 419, "앞장서는 돌격대장", "돌격", "duel", 10],
+    ["aries", "♈", "양자리", 321, 419, "앞장서는 행동파", "돌격", "duel", 10],
     ["taurus", "♉", "황소자리", 420, 520, "흔들리지 않는 뚝심왕", "철벽", "shield", 10],
     ["gemini", "♊", "쌍둥이자리", 521, 621, "소식 빠른 수다쟁이", "정보통", "spy", null],
     ["cancer", "♋", "게자리", 622, 722, "따뜻한 집게 친구", "보살핌", "ally", 10],
@@ -451,7 +451,7 @@ Deno.serve(async (req) => {
     alt: { name: "답 두 개", gain: () => "답 2개", info: true, text: () => "답을 2개 내고 높은 점수를 받아요" },
     shield: { name: "철벽", gain: (v) => "방어 · 최소 " + v + "점", v: 10, text: (v) => "우리 조 점수를 노리는 능력을 모두 막고, 문제를 틀려 0점이어도 " + v + "점을 받아요" },
     floor: { name: "최소 보장", gain: (v) => "최소 " + v + "점", v: 20, text: (v) => "우리 조 이번 라운드 점수가 " + v + "점보다 낮으면 " + v + "점까지 채워 줘요" },
-    baton: { name: "다음 대장 응원", gain: (v) => "다음 라운드 +" + v + "점", v: 15, text: (v) => "다음 라운드에 우리 조가 문제 점수를 얻으면 +" + v },
+    baton: { name: "다음 출전자 응원", gain: (v) => "다음 라운드 +" + v + "점", v: 15, text: (v) => "다음 라운드에 우리 조가 문제 점수를 얻으면 +" + v },
     top: { name: "1등 보너스", gain: (v) => "+" + v + "점", v: 15, text: (v) => "우리 조가 이번 라운드 문제 점수 1등이면 +" + v },
     comfort: { name: "다시 일어나기", gain: (v) => "+" + v + "점", v: 20, text: (v) => "지난 라운드 문제 점수가 0점이었으면 +" + v },
     neighbor: { name: "옆 조 응원", gain: (v) => "+" + v + "점", v: 10, text: (v) => "옆 조가 문제 점수를 얻으면 +" + v },
@@ -470,16 +470,16 @@ Deno.serve(async (req) => {
   const MISSIONS = [
     { id: "hundred", icon: "🔢", name: "우리 100명", info: true, extra: 0, ask: "오늘 이곳에 모인 사람들의 답을 예측하세요", rule: "실제 인원에 가까울수록 높은 점수! 최대 50점", captain: "의견을 모아 숫자를 제출해요" },
     { id: "lava", icon: "🌋", name: "용암 다리", info: true, extra: 0, ask: "어느 다리로 건널까요?", rule: "다리에 적힌 점수를 받아요. 단, 한 다리에 너무 많이 몰리면 무너져 0점!", captain: "의견을 모아 다리를 골라요" },
-    { id: "values", icon: "💎", name: "대장의 가치관 순위", info: false, extra: 0, ask: "우리 대장에게 중요한 순서를 맞혀 보세요", rule: "순위가 맞은 것 하나에 10점, 최대 50점. 대장의 힌트는 금지!", captain: "내 순위를 몰래 정하고, 힌트 없이 지켜봐요" },
+    { id: "values", icon: "💎", name: "출전자의 가치관 순위", info: false, extra: 0, ask: "우리 출전자에게 중요한 순서를 맞혀 보세요", rule: "순위가 맞은 것 하나에 10점, 최대 50점. 출전자의 힌트는 금지!", captain: "내 순위를 몰래 정하고, 힌트 없이 지켜봐요" },
     { id: "island", icon: "🏝️", name: "이상한 무인도", info: true, extra: 0, ask: "무인도에 가져갈 물건 3개를 고르세요", rule: "다른 조도 많이 고른 물건일수록 높은 점수! 최대 50점", captain: "의견을 모아 물건을 골라요" },
     { id: "excuse", icon: "🦆", name: "황당 변명 대회", info: false, extra: 0, ask: "두 단어를 모두 넣어 한 문장으로 변명하세요", rule: "다른 조에게 받은 표가 많을수록 높은 점수! 최대 50점", captain: "우리 조의 변명을 적어 제출해요" },
     { id: "cave", icon: "🕳️", name: "욕심쟁이 동굴", info: true, extra: 0, ask: "몇 층까지 내려갈까요?", rule: "한 층에 10점! 단, 가장 깊이 내려간 조들은 모두 0점", captain: "의견을 모아 층을 골라요" },
     { id: "case", icon: "🔎", name: "간식 실종 사건", info: false, extra: 120, ask: "단서를 말로 모아 범인과 장소를 찾으세요", rule: "범인 30점 + 장소 20점. 휴대폰은 보여 주지 말고 말로만!", captain: "추리를 정리해 범인을 지목해요" },
-    { id: "nego", icon: "🤝", name: "비밀 협상", info: false, extra: 60, ask: "옆 조와 보물을 나눌까요, 독차지할까요?", rule: "모두 나누기 30점씩 · 혼자 독차지 50점 · 둘 이상 독차지면 0점", captain: "옆 조 대장과 1분 협상하고 돌아와요" },
+    { id: "nego", icon: "🤝", name: "비밀 협상", info: false, extra: 60, ask: "옆 조와 보물을 나눌까요, 독차지할까요?", rule: "모두 나누기 30점씩 · 혼자 독차지 50점 · 둘 이상 독차지면 0점", captain: "옆 조 출전자와 1분 협상하고 돌아와요" },
   ];
   const mission = (id) => MISSIONS.find((m) => m.id === id);
   const LAVA = [10, 20, 30, 40, 50];
-  const PHASES = { LOBBY: "입장 · 캐릭터 확인", INTRO: "별자리 자기소개", GUIDE: "별자리 능력 설명", RULES: "규칙 · 작전 짜기", BRIEF: "미션 소개 · 대장 뽑기", MEET: "작전 회의", SKILL: "능력 사용 · 마지막 수정", VOTE: "변명 투표", REVEAL: "결과 공개", RESULTS: "시상" };
+  const PHASES = { LOBBY: "입장 · 캐릭터 확인", INTRO: "별자리 자기소개", GUIDE: "별자리 능력 설명", RULES: "규칙 · 작전 짜기", BRIEF: "미션 소개 · 출전자 뽑기", MEET: "작전 회의", SKILL: "능력 사용 · 마지막 수정", VOTE: "변명 투표", REVEAL: "결과 공개", RESULTS: "시상" };
 
   // ── 간식 실종 사건 ───────────────────────────────────────────────
   // p0~p4 = 사람, i0~i4 = 물건. 다섯 층에 한 명씩, 물건도 하나씩.
@@ -659,7 +659,7 @@ Deno.serve(async (req) => {
     const lose = (no, p, t) => { const cut = Math.min(p, Math.max(0, now[no])); if (cut) add(no, -cut, t); }; // 가진 만큼만 잃습니다
     const place = (no) => (nos.indexOf(no) - (turn || 0) % nos.length + nos.length) % nos.length;
     const line = nos.slice().sort((a, b) => place(a) - place(b));
-    line.forEach((no) => { const prev = (last || {})[no]; if (prev && prev.fx === "baton" && raw[no] > 0) { begin(no, "baton", prev.sign, prev.sk, null); add(no, prev.v || 0, "지난 대장의 응원"); } });
+    line.forEach((no) => { const prev = (last || {})[no]; if (prev && prev.fx === "baton" && raw[no] > 0) { begin(no, "baton", prev.sign, prev.sk, null); add(no, prev.v || 0, "지난 출전자의 응원"); } });
     line.slice().sort((a, b) => ORDER.indexOf(K[a].fx) - ORDER.indexOf(K[b].fx)).forEach((no) => {
       const { fx, v } = K[no], prev = (last || {})[no], dec = raw[no], near = neighbor(nos, no), to = (aims || {})[no];
       if (!fx) return;
@@ -725,7 +725,7 @@ Deno.serve(async (req) => {
     return team.filter((p) => outings(G, p.pid, n) === least);
   }
 
-  // 남은 라운드보다 아직 안 나간 사람이 많으면 한 명이 부대장으로 함께 나갑니다(능력은 대장 것만 씁니다)
+  // 남은 라운드보다 아직 안 나간 사람이 많으면 한 명이 공동 출전자로 함께 나갑니다(능력은 출전자 것만 씁니다)
   function coList(G, no) {
     const st = G.state, team = active(G).filter((p) => p.team_no === no);
     if (!capOf(G, st.round, no) || capOf(G, st.round, no, 2)) return [];
@@ -748,7 +748,7 @@ Deno.serve(async (req) => {
 
   // ── 시상 ─────────────────────────────────────────────────────────
   function awardList(st) { return ["captain"].concat(st.r && Object.values(st.r).some((r) => r.id === "excuse" && r.results) ? ["excuse"] : [], ["team"]); }
-  const AWARD_NAMES = { captain: "최고의 대장 Top 3", excuse: "최고의 변명", team: "최종 팀 순위" };
+  const AWARD_NAMES = { captain: "최고의 출전자 Top 3", excuse: "최고의 변명", team: "최종 팀 순위" };
   function awards(G) {
     const st = G.state, plays = [];
     for (const r in st.r) (st.r[r].results || []).forEach((x) => {
@@ -788,7 +788,7 @@ Deno.serve(async (req) => {
     return {};
   }
 
-  // 누구나 볼 수 있는 상태. 정답, 단서, 대장의 순위, 다른 조의 답은 넣지 않습니다.
+  // 누구나 볼 수 있는 상태. 정답, 단서, 출전자의 순위, 다른 조의 답은 넣지 않습니다.
   function publicState(G) {
     const st = G.state, R = cur(st), nos = teamNos(G), inRound = ["BRIEF", "MEET", "SKILL", "VOTE", "REVEAL"].includes(st.phase);
     const out = {
@@ -850,7 +850,7 @@ Deno.serve(async (req) => {
     R.id = M.id;
     R.nos = [...new Set(active(G).map((p) => p.team_no))].sort((a, b) => a - b);
     if (!R.nos.length) fail("입장한 참가자가 아직 없어요");
-    R.nos.forEach((no) => { // 대장을 정하지 못한 조는 자동으로 정합니다
+    R.nos.forEach((no) => { // 출전자를 정하지 못한 조는 자동으로 정합니다
       const pick = (list) => list.find((x) => x.seen != null && x.seen < 90) || list[0];
       if (!capOf(G, st.round, no)) doing(G, ops, { op: "captain", round: st.round, team_no: no, pid: pick(eligible(G, no)).pid });
       const co = pick(coList(G, no));
@@ -1015,7 +1015,7 @@ Deno.serve(async (req) => {
     } else if (name === "captain") {
       if (!["BRIEF", "MEET", "SKILL"].includes(st.phase)) fail("미션 소개부터 결과 공개 전까지 바꿀 수 있어요");
       const no = roundTeam(G, a.team_no), p = personOf(G, a.pid);
-      if (p.team_no !== no || p.sign == null) fail("그 조에서 별자리가 있는 사람만 대장이 될 수 있어요");
+      if (p.team_no !== no || p.sign == null) fail("그 조에서 별자리가 있는 사람만 출전자가 될 수 있어요");
       doing(G, ops, { op: "captain", round: st.round, team_no: no, pid: p.pid, wipe: R.id === "values" });
     } else if (name === "answer") {
       if (!["MEET", "SKILL"].includes(st.phase)) fail("회의 시간에 입력할 수 있어요");
@@ -1169,7 +1169,7 @@ Deno.serve(async (req) => {
     const rounds = Object.keys(st.r).map(Number).filter((r) => st.r[r].results), who = (x) => [x.pid, x.co].map((id) => (G.people.find((y) => id && y.pid === id) || {}).name).filter(Boolean).join(" · ");
     return [["[팀 순위]"], ["순위", "조", ...rounds.map((r) => mission(st.r[r].id).name), "보정", "합계"]]
       .concat(ranking(G).map((t) => [t.rank, t.name, ...rounds.map((r) => { const x = st.r[r].results.find((y) => y.no === t.no); return x ? x.total : 0; }), st.adjust.filter((a) => a.team_no === t.no).reduce((a, b) => a + b.points, 0), t.score]))
-      .concat([[], ["[라운드 기록]"], ["라운드", "미션", "조", "대장", "별자리", "답", "문제 점수", "능력 점수", "합계", "능력 내용"]])
+      .concat([[], ["[라운드 기록]"], ["라운드", "미션", "조", "출전자", "별자리", "답", "문제 점수", "능력 점수", "합계", "능력 내용"]])
       .concat(rounds.flatMap((r) => st.r[r].results.map((x) => [r, mission(st.r[r].id).name, teamName(G, x.no), who(x), x.sign == null ? "" : SIGNS[x.sign].name, x.text, x.dec, x.skill, x.total, (x.sk ? x.sk + ": " : "") + ((x.notes || []).map((n) => n.t + (n.p ? " " + (n.p > 0 ? "+" : "") + n.p : "")).join(" / ") || "-")])))
       .concat([[], ["[점수 보정]"], ["조", "점수", "사유"]]).concat(st.adjust.map((a) => [teamName(G, a.team_no), a.points, a.reason]));
   }
