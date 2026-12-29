@@ -650,7 +650,10 @@ Deno.serve(async (req) => {
       return five(share * 60);
     }
     if (id === "values") { const r = x.ranks[no]; return r ? r.filter((v, i) => v === a.v[i]).length * 10 : 0; }
-    if (id === "excuse") return Math.max(10, x.views[no] ? five((x.votes[no] || 0) / x.views[no] * 75) : 10);
+    if (id === "excuse") { // 모든 조를 '한 변명을 본 사람 수의 평균'으로 똑같이 나눕니다. 표가 같으면 점수도 같습니다
+      const seen = Object.values(x.views), mean = seen.reduce((s, n) => s + n, 0) / seen.length;
+      return Math.max(10, mean ? five((x.votes[no] || 0) / mean * 75) : 10);
+    }
     if (id === "case") return (a.v[0] === x.answer.who ? 30 : 0) + (a.v[1] === x.answer.where ? 20 : 0);
     const group = mates(x.nos, no).map((k) => (subs[k] ? subs[k].v : "share"));
     const greedy = group.filter((v) => v === "steal").length;

@@ -207,6 +207,11 @@ test("공개 상태에 정답, 단서, 다른 조의 답이 없다", () => {
     go(G, "next");
   }
 });
+test("변명: 본 사람 수가 조마다 달라도 표가 같으면 점수가 같다", () => {
+  const r = score("excuse", ["a", "b", "c", "d"], { votes: { 1: 6, 2: 6, 3: 6, 4: 3 }, views: { 1: 10, 2: 14, 3: 18, 4: 14 } });
+  assert.equal(new Set(r.slice(0, 3)).size, 1); assert.ok(r[3] < r[0]);
+  assert.deepEqual(score("excuse", ["a", "b"], { votes: {}, views: {} }), [10, 10]);
+});
 test("변명 숨기기: 투표에서 빠지고 화면에도 나오지 않는다", () => {
   const G = game([8, 8, 8], ["excuse"]); until(G, "MEET");
   for (const t of [1, 2, 3]) go(G, "answer", { team_no: t, text: t + " 오리가 엘리베이터를 탔다" });
