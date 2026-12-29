@@ -1,4 +1,4 @@
-// starcrew-demo: ?demo=1 에서 쓰는 가짜 서버. 가짜 참가자 100명으로 처음부터 끝까지 해 볼 수 있습니다.
+// starcrew-demo: ?demo=1 에서 쓰는 가짜 서버. 가짜 참가자 108명(18개 조)으로 처음부터 끝까지 해 볼 수 있습니다.
 // 같은 브라우저에서 연 관리·발표·휴대폰 미리보기 탭끼리는 게임 상태가 이어집니다.
 //   특정 장면만 보기: ?demo=1&p=starcrew&sphase=MEET&smission=case&srole=cap&ssign=2
 (function () {
@@ -11,7 +11,7 @@
   function rehearsal(old) {
     const people = E.makeBots().map((p) => ({ ...p, uid: "u" + p.pid, joined: false, seen: null, token: null })).sort((a, b) => a.name.localeCompare(b.name) || a.pid.localeCompare(b.pid));
     const G = { run: "rehearsal", now: Date.now(), state: E.newState(old), people, caps: [], answers: [], votes: [],
-      teams: Array.from({ length: 13 }, (_, i) => ({ team_no: i + 1, name: i + 1 + "조", is_staff: false })) };
+      teams: Array.from({ length: Math.max(...people.map((p) => p.team_no)) }, (_, i) => ({ team_no: i + 1, name: i + 1 + "조", is_staff: false })) };
     G.state.tick = Date.now() % 1e6;
     return G;
   }

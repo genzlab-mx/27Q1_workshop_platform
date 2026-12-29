@@ -177,7 +177,7 @@
 .m-starcrew .cs-team span { overflow: hidden; text-overflow: ellipsis; }
 .m-starcrew .cs-team b { margin-left: auto; font-size: 24px; font-variant-numeric: tabular-nums; }
 .m-starcrew .cs-team.on { border-color: var(--gold); background: rgba(212, 175, 55, 0.2); color: var(--gold-text); }
-.m-starcrew .cs-board { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; width: 1700px; }
+.m-starcrew .cs-board { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 420px)); justify-content: center; gap: 20px; width: 1776px; }
 .m-starcrew .cs-board > div { position: relative; padding: 22px 12px; border-radius: 28px; border: 2px solid rgba(212, 175, 55, 0.55); background: rgba(255, 255, 255, 0.05); display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 36px; }
 .m-starcrew .cs-board i { position: absolute; left: 22px; top: 14px; font-style: normal; font-weight: 800; color: var(--gold-text); }
 .m-starcrew .cs-board > div > span { font-size: 72px; line-height: 1.15; }
@@ -355,6 +355,27 @@
 .ci-row p { margin: 2px 0 0; font-size: 14.5px; line-height: 1.45; color: rgba(255, 255, 255, 0.86); word-break: keep-all; overflow-wrap: anywhere; }
 .ci-row small { display: block; font-size: 13px; color: var(--dim); }
 @media (max-width: 480px) { .starcrew-on .join .brand :is(.bar, .name) { display: none; } }
+
+/* 발표 화면: 조가 15개 이상일 때 (18개 조 기준, 한 줄에 9개 조) */
+.m-starcrew .cs-teams.many .cs-team { width: calc((100% - 96px) / 9); padding: 0 12px; gap: 8px; }
+.m-starcrew .cs-teams.many .cs-team .cf { width: 54px; height: 54px; }
+.m-starcrew .cs-teams.many .cs-team b { font-size: 23px; }
+.m-starcrew .cs-final.three { width: 100%; grid-template-rows: repeat(var(--rows), 96px); grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 16px 22px; }
+.m-starcrew .cs-final.three > div { height: 96px; padding: 0 28px; grid-template-columns: 104px minmax(0, 1fr) auto; }
+.m-starcrew .cs.p-reveal:has(.wide) { gap: 16px; }
+.m-starcrew .wide .cs-answer { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.m-starcrew .wide .cs-table { grid-template-rows: repeat(var(--rows), 70px); grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.m-starcrew .wide .cs-line { height: 70px; padding: 0 16px 0 10px; grid-template-columns: 58px 76px minmax(0, 1fr) 92px; }
+.m-starcrew .wide .cs-line .cf { width: 56px; height: 56px; }
+.m-starcrew .wide .cs-line { column-gap: 8px; }
+.m-starcrew .wide .cs-line .a .long { font-size: 18.5px; line-height: 1.1; letter-spacing: -0.02em; }
+.m-starcrew .wide .cs-line .a .long + small { font-size: 18px; line-height: 1.25; }
+.m-starcrew .wide .cs-tip { right: 112px; }
+.m-starcrew .wide .cs-rank { padding: 12px 20px; display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: center; gap: 14px; }
+.m-starcrew .wide .cs-rank h3 { margin: 0; font-size: 30px; line-height: 1.25; word-break: keep-all; }
+.m-starcrew .wide .cs-rank > div { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 6px 10px; }
+.m-starcrew .wide .cs-rank > div > div { height: 52px; padding: 0 10px; border-radius: 14px; background: rgba(255, 255, 255, 0.06); grid-template-columns: 37px minmax(0, 1fr) auto; font-size: 25px; }
+.m-starcrew .wide .cs-rank .top { background: rgba(212, 175, 55, 0.24); }
 
 /* 결과 발표의 능력 연출 */
 .m-starcrew .cs-head { display: grid; width: 100%; place-items: center; }

@@ -126,7 +126,7 @@
     fill(ui.head, [Z.run, st.phase, st.round, st.plan, st.settings, st.timer, st.award, active(), Z.caseAnswer, R.hint, R.truth, Z.surveyed], () => {
       const timer = ["INTRO", "MEET", "SKILL", "VOTE"].includes(st.phase), paused = st.timer.left != null;
       return [
-        Z.run === "rehearsal" ? h("div.sub.warn", h("b", "리허설 중"), " · " + (fake() ? "명단에 조가 2개보다 적어 가짜 참가자 100명으로 해요." : "명단의 " + Z.people.length + "명이 모두 입장한 것으로 해요.") + " 실제 게임의 별자리와 점수에는 영향이 없습니다. 끝나면 '설정 · 마무리'에서 리허설을 끝내 주세요.") : null,
+        Z.run === "rehearsal" ? h("div.sub.warn", h("b", "리허설 중"), " · " + (fake() ? "명단에 조가 2개보다 적어 가짜 참가자 108명으로 해요." : "명단의 " + Z.people.length + "명이 모두 입장한 것으로 해요.") + " 실제 게임의 별자리와 점수에는 영향이 없습니다. 끝나면 '설정 · 마무리'에서 리허설을 끝내 주세요.") : null,
         active() ? null : h("div.between.sub.warn", h("span", "지금 다른 프로그램이 진행 중이라 참가자에게 게임이 보이지 않아요."), btn(".coral", "모든 화면에 게임 띄우기", (b) => ctx.api("set_program", { program: "starcrew" }, b))),
         h("div.between", h("div", h("div.ca-phase", (m ? (st.practice ? "" : st.round + "/" + st.plan.length + " ") + m.icon + " " + m.name + " · " : "") + E.PHASES[st.phase] + (st.phase === "RESULTS" ? " " + st.award + "/" + E.awardList(st).length : "")),
           h("div.sub", !m ? (st.phase === "LOBBY" && st.plan.includes("hundred") ? "우리 100명 설문 답 " + Z.surveyed + "명" : st.phase === "INTRO" ? "조별로 돌아가며 소개해요. 시간이 끝나도 저절로 넘어가지 않아요." : st.phase === "GUIDE" ? "발표 화면을 보며 능력과 점수를 설명해 주세요." : "") : st.practice ? "정답 " + (R.truth == null ? E.practiceOf(st).truth : R.truth) + "명 / 100명 · 진행자만 보세요. 연습의 답과 점수는 끝나면 모두 지워져요." : m.id === "hundred" ? "정답 " + (R.truth == null ? "은 회의를 시작할 때 정해져요 (설문 답 " + Z.surveyed + "명)" : R.truth + "명 / " + R.n + "명") + " · 진행자만 보세요" : Z.caseAnswer ? "정답: " + Z.caseAnswer + " · 진행자만 보세요" : m.rule), st.phase === "REVEAL" && R.results ? h("div.sub", "발표 화면에서 결과와 능력을 차례로 보여 줍니다. 약 " + Math.round(E.revealPlan(R.results, R.pace).end / 1000 + 2) + "초 걸리니, 순위가 나온 뒤에 넘겨 주세요.") : null),
@@ -196,11 +196,11 @@
   }
 
   // ── 미션 ──
-  const pace = (st) => 10 * (st.settings.pace || E.PACE); // 한 라운드에 능력이 10번쯤 나옵니다
+  const pace = (st) => Math.round(Z.teams.length * 0.75) * (st.settings.pace || E.PACE); // 한 라운드에 네 조 가운데 세 조쯤은 능력이 나옵니다
   const minutes = (st) => Math.round((690 + (st.settings.intro || 300) + (st.settings.practice === false ? 0 : 89 + pace(st) + Math.min(60, st.settings.meet) + st.settings.skill) + st.plan.reduce((a, id) => { const m = E.mission(id); return a + 89 + pace(st) + st.settings.meet + m.extra + (m.info ? st.settings.skill : 0) + (id === "excuse" ? st.settings.vote : 0); }, 0)) / 60);
   function drawPlan(st) {
     const save = (plan, b) => act("plan", { plan }, b, "미션 순서를 저장했어요"), done = E.played(st), off = E.MISSIONS.filter((m) => !st.plan.includes(m.id));
-    fill(ui.order, [st.plan, st.round, st.phase, st.settings, st.practice], () => [h("h2", "미션 순서"), h("div.sub", st.plan.length + "라운드 · " + (st.settings.practice === false ? "" : "연습까지 ") + "약 " + minutes(st) + "분. 시간이 모자라면 미션을 빼세요. 라운드가 조원 수보다 적으면 공동 출전자가 함께 나가요."),
+    fill(ui.order, [Z.teams.length, st.plan, st.round, st.phase, st.settings, st.practice], () => [h("h2", "미션 순서"), h("div.sub", st.plan.length + "라운드 · " + (st.settings.practice === false ? "" : "연습까지 ") + "약 " + minutes(st) + "분. 시간이 모자라면 미션을 빼세요. 라운드 수가 조원 수와 같으면 모두 딱 한 번씩 나가요. 라운드가 적으면 공동 출전자가 함께 나가고, 많으면 한 번 더 나가요."),
       ...st.plan.map((id, i) => { const m = E.mission(id), lock = i < done || st.phase === "RESULTS", swap = (j) => { const p = st.plan.slice(); [p[i], p[j]] = [p[j], p[i]]; return p; };
         return h("div.ca-plan", h("b", i + 1 + ". " + m.icon + " " + m.name), h("div.row-btns", btn(".ghost.small", "↑", (b) => save(swap(i - 1), b), { disabled: lock || i - 1 < done, "aria-label": m.name + " 위로" }), btn(".ghost.small", "↓", (b) => save(swap(i + 1), b), { disabled: lock || i === st.plan.length - 1, "aria-label": m.name + " 아래로" }), btn(".ghost.small", "빼기", (b) => save(st.plan.filter((x) => x !== id), b), { disabled: lock || st.plan.length < 2 }))); }),
       ...off.map((m) => h("div.ca-plan.off", h("b", m.icon + " " + m.name), h("div.row-btns", btn(".ghost.small", "넣기", (b) => save([...st.plan, m.id], b), { disabled: st.phase === "RESULTS" }))))]);
@@ -274,7 +274,7 @@
   }
   function drawSettings(st) {
     drawSkills(st);
-    fill(ui.conf, st.settings, () => {
+    fill(ui.conf, [st.settings, st.plan, Z.teams.length], () => {
       const s = st.settings, num = (label, v) => { const i = h("input.sel", { type: "number", value: v }); return [h("label.sub", label, i), i]; };
       const [i, intro] = num("자기소개 시간(초)", s.intro || 300), [a, meet] = num("회의 시간(초)", s.meet), [b, skill] = num("능력 시간(초)", s.skill), [c, vote] = num("변명 투표 시간(초)", s.vote), [d, speed] = num("능력 연출 하나(초, 2~6)", s.pace || E.PACE);
       Object.assign(speed, { min: 2, max: 6, step: 0.5 });

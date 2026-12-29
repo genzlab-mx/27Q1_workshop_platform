@@ -1,12 +1,12 @@
-// 별자리 원정대 동시 접속 시험: 가짜 휴대폰 130대가 실제 서버에 접속해 처음부터 시상까지 진행합니다.
+// 별자리 원정대 동시 접속 시험: 가짜 휴대폰 108대가 실제 서버에 접속해 처음부터 시상까지 진행합니다.
 //   $env:ADMIN_PASSWORD = "관리자 비밀번호"; node scripts/starcrew-load.mjs --yes
-//   옵션: --people 130  --teams 13
+//   옵션: --people 108  --teams 18
 // config.js 의 실제 DB 를 씁니다. 명단이 비어 있을 때만 시작하고, 끝나면 만든 것을 모두 지웁니다.
 import fs from "node:fs";
 import "../js/modules/starcrew-engine.js";
 const E = globalThis.StarcrewEngine;
 const opt = (name, value) => { const i = process.argv.indexOf("--" + name); return i < 0 ? value : Number(process.argv[i + 1]); };
-const N = opt("people", 130), T = opt("teams", 13);
+const N = opt("people", 108), T = opt("teams", 18);
 const text = fs.readFileSync(new URL("../config.js", import.meta.url), "utf8");
 const conf = (k) => (text.match(new RegExp(k + '\\s*:\\s*"([^"]*)"')) || [])[1];
 const url = conf("supabaseUrl"), key = conf("supabaseKey"), code = conf("sessionCode"), password = process.env.ADMIN_PASSWORD;
@@ -78,7 +78,7 @@ class Phone {
       this.clues = me.clues;
       if (pub.mission === "values") {
         if (me.role === 1) await this.call("wc_starcrew_rank", { ...round, p_rank: [2, 0, 1, 4, 3] });
-        else if (this.i % 3 === 0) await until("가치관 답", () => this.call("wc_starcrew_answer", { ...round, p_data: { v: [2, 0, 1, 3, 4] }, p_alt: false }).then(() => true, () => false));
+        else if (Math.floor(this.i / T) % 3 === 0) await until("가치관 답", () => this.call("wc_starcrew_answer", { ...round, p_data: { v: [2, 0, 1, 3, 4] }, p_alt: false }).then(() => true, () => false));
       } else if (me.role === 1) {
         const send = () => this.call("wc_starcrew_answer", { ...round, p_data: { v: this.pick(pub) }, p_alt: false });
         await Promise.all([send(), send()]); // 두 번 눌러도 결과가 같아야 합니다

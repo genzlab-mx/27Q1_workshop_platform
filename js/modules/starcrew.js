@@ -458,13 +458,13 @@
   // 조마다 한 칸. set(b) 가 출전자 얼굴과 글자를 고칩니다.
   function teamCells(pub, text) {
     const cells = {}, list = pub.playing ? pub.teams.filter((t) => pub.playing.includes(t.no)) : pub.teams;
-    const el = h("div.cs-teams", ...list.map((t) => { const c = (cells[t.no] = h("div.cs-team", h("i"), h("span", t.name), h("b"))); return c; }));
+    const el = h("div.cs-teams" + (list.length > 14 ? ".many" : ""), ...list.map((t) => { const c = (cells[t.no] = h("div.cs-team", h("i"), h("span", t.name), h("b"))); return c; }));
     return { el, set(b) { b.teams.forEach((t) => {
       const c = cells[t.no];
       if (!c) return;
       if (c.sign !== t.cap) { c.sign = t.cap; c.firstChild.replaceChildren(...(t.cap == null ? [] : [face(t.cap)])); }
       const [word, on] = text(t);
-      c.lastChild.textContent = word;
+      c.lastChild.textContent = word === "제출" && list.length > 14 ? "✓" : word;
       c.classList.toggle("on", !!on);
     }); } };
   }
@@ -569,7 +569,7 @@
       h("div.cs-sumrow", h("span", h("b", "문제 점수"), " 최대 50점"), h("i", "+"), h("span", h("b", "능력 점수"), " 출전자의 능력"), h("i", "="), h("span", h("b", "라운드 점수"), " 예) 30 + 10 = 40점")),
       h("div.cs-skills", ...E.SIGNS.map((s, i) => { const k = skill(i); return h("div", face(i), h("div", h("small", s.name + " · " + KIND(k)[0]), h("b", k.name)), h("p", k.text), k.gain ? h("em", k.gain) : null); })),
       h("div.cs-kinds", h("span", h("b", "◎ 지목"), " 회의 중 다른 조를 골라요"), h("span", h("b", "💡 정보"), " 힌트를 보고 답을 고쳐요"), h("span", h("b", "⚡ 자동"), " 조건이 맞으면 저절로"), h("span", "점수를 빼앗겨도 0점 아래로는 안 내려가요"))],
-    RULES: (v, pub) => [h("div.cs-title.mid", "누가 어떤 미션에 나갈까요?"), h("div.cs-board", ...pub.plan.map((id, i) => { const m = E.mission(id); return h("div", h("i", String(i + 1)), h("span", m.icon), h("b", m.name)); })),
+    RULES: (v, pub) => [h("div.cs-title.mid", "누가 어떤 미션에 나갈까요?"), h("div.cs-board", { style: "--cols:" + (pub.plan.length < 4 ? pub.plan.length : Math.ceil(pub.plan.length / 2)) }, ...pub.plan.map((id, i) => { const m = E.mission(id); return h("div", h("i", String(i + 1)), h("span", m.icon), h("b", m.name)); })),
       h("div.cs-sumrow", h("span", h("b", "문제 점수"), " 최대 50점"), h("i", "+"), h("span", h("b", "능력 점수"), " 출전자의 별자리 능력")),
       h("div.cs-text", "라운드마다 한 명이 출전자로! 모두 한 번씩 나갑니다")],
     BRIEF(v, pub, before) {
@@ -595,15 +595,15 @@
     },
     // 답 → 문제 점수 → 능력 하나씩 → 순위. 새로고침해도 서버 시각에 맞춰 이어집니다.
     REVEAL(v, pub) {
-      const plan = E.revealPlan(pub.results, pub.pace), rows = {};
-      const table = h("div.cs-table" + (pub.results.length > 7 ? ".two" : ""), ...pub.results.map((r) => {
+      const plan = E.revealPlan(pub.results, pub.pace), rows = {}, wide = pub.results.length > 14; // 조가 많으면 표는 3칸씩, 순위는 아래쪽에
+      const table = h("div.cs-table" + (wide ? "" : pub.results.length > 7 ? ".two" : ""), { style: "--rows:" + Math.ceil(pub.results.length / 3) }, ...pub.results.map((r) => {
         const sk = h("span.s3"), p = h("b.p.s2"), el = h("div.cs-line" + (r.dec > 0 ? ".ok" : ""), face(r.sign), h("span.n", nameOf(pub, r.no)),
           h("span.a", h("b.s1" + (r.text.length > 13 ? ".long" : ""), (r.auto ? "🎲 " : "") + r.text), h("small", h("span.s2", "문제 " + r.dec), sk)), p);
         rows[r.no] = { r, el, sk, p, skill: null };
         return el;
       }));
       const rank = h("div.cs-rank.s4", h("h3", pub.practice ? "연습 순위" : "누적 순위"), h("div" + (pub.ranking.length > 8 ? ".tight" : ""), ...pub.ranking.map((r) => h("div" + (r.rank === 1 ? ".top" : ""), h("i", String(r.rank)), h("span", r.name), h("b", String(r.score))))));
-      const say = h("div.cs-say"), wrap = h("div.cs-steps", h("div.cs-head", h("div.cs-show.s2", summary(pub)), say), h("div.cs-answer", table, rank));
+      const say = h("div.cs-say"), wrap = h("div.cs-steps" + (wide ? ".wide" : ""), h("div.cs-head", h("div.cs-show.s2", summary(pub)), say), h("div.cs-answer", table, rank));
       // 능력 n 개를 적용한 뒤의 점수. 끝에는 언제나 서버가 계산한 값을 그대로 씁니다.
       const after = [Object.fromEntries(pub.results.map((r) => [r.no, 0]))];
       plan.acts.forEach((x, i) => { const s = { ...after[i] }; x.ch.forEach(([no, d]) => { s[no] += d; }); after.push(s); });
@@ -657,7 +657,7 @@
       const head = h("div.cs-title", { captain: "👑 ", excuse: "🦆 ", team: "🏆 " }[id] + E.AWARD_NAMES[id]), list = A[id];
       if (id === "captain") return [head, h("div.cs-top" + (list.length > 4 ? ".many" : ""), ...(list.length ? list.slice(0, 12).map((r) => h("div" + (r.rank === 1 ? ".top" : ""), h("i", r.rank + "위"), face(r.sign), h("b", r.name), h("span", r.team + " · " + r.mission), h("em", r.score + "점"))) : [h("div.cs-text.big", "점수를 얻은 출전자가 없어요")])), list.length > 12 ? h("div.cs-text", "외 " + (list.length - 12) + "명") : null];
       if (id === "excuse") return [head, ...(list.length ? [h("div.cs-q", "“" + list[0].text + "”"), h("div.cs-text.big", list[0].team + " · " + list[0].votes + "표")] : [h("div.cs-text.big", "공개할 변명이 없어요")])];
-      return [head, h("div.cs-final" + (list.length > 6 ? ".two" : ""), ...list.map((r) => h("div" + (r.rank === 1 ? ".top" : ""), h("i", r.rank + "위"), h("span", r.name), h("b", r.score + "점"))))];
+      return [head, h("div.cs-final" + (list.length > 14 ? ".three" : list.length > 6 ? ".two" : ""), { style: "--rows:" + Math.ceil(list.length / 3) }, ...list.map((r) => h("div" + (r.rank === 1 ? ".top" : ""), h("i", r.rank + "위"), h("span", r.name), h("b", r.score + "점"))))];
     },
   };
 

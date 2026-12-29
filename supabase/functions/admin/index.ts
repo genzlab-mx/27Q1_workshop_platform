@@ -436,7 +436,7 @@ Deno.serve(async (req) => {
   const TRAITS = [["추진력", "솔직함", "급한 성격"], ["꾸준함", "느긋함", "황소고집"], ["말솜씨", "호기심", "변덕"], ["다정함", "깊은 정", "걱정 많음"], ["자신감", "의리", "칭찬에 약함"], ["꼼꼼함", "계획적", "완벽주의"],
     ["공평함", "사교성", "결정이 어려움"], ["집중력", "예리한 직감", "비밀이 많음"], ["긍정적", "자유로움", "즉흥적"], ["책임감", "현실적", "일 욕심"], ["독창성", "독립심", "엉뚱함"], ["공감 잘함", "상상력", "눈물 많음"]];
   // 능력 목록. gain: 점수가 어떻게 바뀌는지 짧게 / aim: 회의하면서 다른 조 하나를 지목 / info: 다른 조와 겨루는 미션(info)의 능력 시간에만 / 나머지는 저절로
-  //   foe: 상대에게 손해가 될 수 있어 철벽에 막힙니다   v: 점수를 정할 수 있는 능력의 처음 값
+  //   foe: 상대가 점수를 잃을 때 철벽에 막힙니다   v: 점수를 정할 수 있는 능력의 처음 값
   const FX = {
     duel: { name: "결투", gain: (v) => "±" + v + "점", aim: true, foe: true, v: 10, text: (v) => "지목한 조와 점수 대결! 이기면 " + v + "점을 빼앗고, 지면 " + v + "점을 내줘요" },
     steal: { name: "가로채기", gain: (v) => "최대 +" + v + "점", aim: true, foe: true, v: 10, text: (v) => "지목한 조의 이번 라운드 점수에서 " + v + "점까지 빼앗아요" },
@@ -449,7 +449,7 @@ Deno.serve(async (req) => {
     scale: { name: "견주어 보기", gain: () => "힌트", info: true, text: () => "선택지 2개 중 더 몰린 쪽을 봐요" },
     danger: { name: "위험 감지", gain: () => "힌트", info: true, text: () => "지금 가장 위험한 선택을 봐요" },
     alt: { name: "답 두 개", gain: () => "답 2개", info: true, text: () => "답을 2개 내고 높은 점수를 받아요" },
-    shield: { name: "철벽", gain: (v) => "방어 · 최소 " + v + "점", v: 10, text: (v) => "우리를 노리는 능력을 모두 막고, 문제에서 0점이어도 " + v + "점을 받아요" },
+    shield: { name: "철벽", gain: (v) => "방어 · 최소 " + v + "점", v: 10, text: (v) => "우리 점수를 깎는 능력을 모두 막고, 문제에서 0점이어도 " + v + "점을 받아요" },
     floor: { name: "최소 보장", gain: (v) => "최소 " + v + "점", v: 20, text: (v) => "우리 조 이번 라운드 점수가 " + v + "점보다 낮으면 " + v + "점까지 채워 줘요" },
     baton: { name: "다음 출전자 응원", gain: (v) => "다음 라운드 +" + v + "점", v: 15, text: (v) => "다음 라운드에 우리 조가 문제 점수를 얻으면 +" + v },
     top: { name: "1등 보너스", gain: (v) => "+" + v + "점", v: 15, text: (v) => "우리 조가 이번 라운드 문제 점수 1등이면 +" + v },
@@ -605,7 +605,7 @@ Deno.serve(async (req) => {
 
   // ── 문제 점수 ─────────────────────────────────────────────────────
   const five = (x) => Math.max(0, Math.min(50, Math.round(x / 5) * 5));
-  const lavaLimit = (n) => Math.max(2, Math.ceil(n * 0.3)); // 13개 조면 4개 조
+  const lavaLimit = (n) => Math.max(2, Math.ceil(n * 0.3)); // 18개 조면 6개 조
   // 옆 조: 1↔2, 3↔4 …, 홀수면 마지막 세 조가 한 모둠
   function groupsOf(nos) {
     const out = [], odd = nos.length % 2 && nos.length > 1, end = odd ? nos.length - 3 : nos.length;
@@ -676,7 +676,9 @@ Deno.serve(async (req) => {
       if (fx === "gamble") add(no, dec > 0 ? v : -Math.round(v / 2), dec > 0 ? "한 방 성공" : "한 방 실패");
       if (!FX[fx].aim || to === no || !nos.includes(to)) return;
       const me = call(no), you = call(to), meW = josa(me, "과", "와"), youW = josa(you, "과", "와"), gap = now[to] - now[no];
-      if (FX[fx].foe && K[to].fx === "shield") { add(no, 0, you + "의 철벽에 막혔어요"); add(to, 0, me + "의 능력을 막아 냈어요"); act.stop = true; return; }
+      // 철벽은 지목당한 조가 점수를 잃을 때만 막습니다. 점수가 오르거나 그대로면 능력이 그대로 통합니다.
+      const hurt = fx === "duel" ? gap < 0 && now[to] > 0 : fx === "steal" ? now[to] > 0 : fx === "swap" ? gap > 0 : fx === "share" && Math.trunc(gap / 2) > 0;
+      if (hurt && K[to].fx === "shield") { add(no, 0, you + "의 철벽에 막혔어요"); add(to, 0, me + "의 능력을 막아 냈어요"); act.stop = true; return; }
       if (fx === "duel") {
         if (gap < 0) { add(no, v, youW + "의 결투 승리"); lose(to, v, me + "에게 결투 패배"); }
         else if (gap > 0) { lose(no, v, youW + "의 결투 패배"); act.t = youW + "의 결투 패배"; add(to, v, me + "의 결투를 물리침"); }
@@ -1145,10 +1147,10 @@ Deno.serve(async (req) => {
   // ── 리허설 ───────────────────────────────────────────
   function makeBots() {
     const a = "김이박최정강조윤장임한오서신권황안송류홍", b = ["민준", "서연", "도윤", "지우", "하준", "서현", "예준", "수아", "지호", "하은", "시우", "지민", "준서", "채원", "유진", "은우", "다은", "건우", "소율", "현우", "나연", "태윤", "가은"];
-    return Array.from({ length: 100 }, (_, i) => ({ pid: "bot." + String(i + 1).padStart(3, "0"), name: a[(i * 7) % a.length] + b[i % b.length], team_no: (i % 13) + 1, sign: Math.floor(Math.random() * 12), survey: null }));
+    return Array.from({ length: 108 }, (_, i) => ({ pid: "bot." + String(i + 1).padStart(3, "0"), name: a[(i * 7) % a.length] + b[i % b.length], team_no: (i % 18) + 1, sign: Math.floor(Math.random() * 12), survey: null }));
   }
   // 리허설 한 판을 만듭니다. 실제 명단의 사람이 모두 입장한 것으로 하고, 별자리가 없는 사람은 리허설에서만 무작위로 정합니다.
-  // 명단에 조가 2개보다 적으면 가짜 참가자 100명으로 합니다. old: 이어 쓸 미션과 설정이 든 상태
+  // 명단에 조가 2개보다 적으면 가짜 참가자 108명(18개 조)으로 합니다. old: 이어 쓸 미션과 설정이 든 상태
   function rehearse(live, old) {
     const state = newState(old);
     const list = inGame({ ...live, state }).map((p) => ({ pid: p.pid, name: p.name, team_no: p.team_no, sign: p.sign == null ? Math.floor(Math.random() * 12) : p.sign, survey: null }));

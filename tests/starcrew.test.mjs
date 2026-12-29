@@ -86,7 +86,7 @@ test("리허설은 실제 명단으로, 입장하지 않은 사람도 모두 참
   assert.equal(E.active(G).length, 5);
   for (let i = 0; i < 3; i++) go(G, "bots");
   until(G, "RESULTS");
-  assert.equal(E.rehearse({ ...L, people: [] }, null).people.length, 100);
+  assert.equal(E.rehearse({ ...L, people: [] }, null).people.length, 108);
 });
 test("입장 → 자기소개 → 능력 설명 → 작전 짜기, 거꾸로도 된다", () => {
   const G = game();
@@ -120,6 +120,12 @@ test("철벽은 해로운 지목만 막고, 여러 조가 노려도 가진 점�
   assert.deepEqual(S(fight({ 1: ["steal", 10], 2: ["shield", 10] }, [3, 1, 5], { aims: { 1: 2 } })), [0, 0, 0]);
   assert.deepEqual(S(fight({ 1: ["ally", 10], 2: ["shield", 10] }, [3, 1, 5], { aims: { 1: 2 } })), [10, 10, 0]);
   assert.deepEqual(S(fight({ 3: ["shield", 10] }, [3, 1, 5])), [0, 0, 10]);
+  // 황소 조(2조)가 점수를 얻거나 그대로면 막지 않습니다. 3 → 30점, 1 → 10점, 5 → 0점(철벽 +10)
+  const wall = (fx, list, v = 10) => { const x = fight({ 1: [fx, v], 2: ["shield", 10] }, list, { aims: { 1: 2 } }); return [x[0].total, x[1].total]; };
+  assert.deepEqual(wall("share", [3, 1, 5]), [20, 20]); assert.deepEqual(wall("share", [1, 3, 5]), [10, 30]);
+  assert.deepEqual(wall("swap", [3, 1, 5]), [10, 30]); assert.deepEqual(wall("swap", [1, 3, 5]), [10, 30]);
+  assert.deepEqual(wall("duel", [1, 3, 5]), [0, 40]); assert.deepEqual(wall("duel", [3, 1, 5]), [30, 10]); assert.deepEqual(wall("duel", [3, 3, 5]), [30, 30]);
+  assert.deepEqual(wall("steal", [1, 5, 4]), [10, 10]); // 철벽으로 받은 10점도 지킨다
   const r = fight({ 1: ["steal", 20], 2: ["steal", 20], 3: ["steal", 20] }, [1, 1, 1, 3, 5], { aims: { 1: 4, 2: 4, 3: 4 } });
   assert.equal(fight({ 1: ["swap"], 2: ["steal", 30] }, [4, 1, 5], { aims: { 1: 3, 2: 1 } })[0].total, 0); // 맞바꾸고 빼앗겨도 0점까지
   assert.equal(r[3].skill, -30); assert.equal(r[3].total, 0);
