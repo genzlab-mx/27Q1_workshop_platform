@@ -87,6 +87,18 @@ test("리허설은 실제 명단으로, 입장하지 않은 사람도 모두 참
   until(G, "RESULTS");
   assert.equal(E.rehearse({ ...L, people: [] }, null).people.length, 100);
 });
+test("입장 → 자기소개 → 특기 설명 → 작전 짜기, 거꾸로도 된다", () => {
+  const G = game();
+  go(G, "settings", { settings: { ...G.state.settings, intro: 90 } });
+  go(G, "next"); assert.equal(G.state.phase, "INTRO"); assert.equal(E.publicState(G).ends, 91000);
+  go(G, "timer", { do: "add" }); assert.equal(G.state.timer.ends, 121000);
+  go(G, "next"); assert.equal(G.state.phase, "GUIDE"); assert.equal(G.state.timer.ends, null);
+  go(G, "next"); assert.equal(G.state.phase, "RULES");
+  for (const p of ["GUIDE", "INTRO", "LOBBY"]) { go(G, "prev"); assert.equal(G.state.phase, p); }
+  assert.equal(G.state.timer.ends, null);
+  assert.ok(E.TRAITS.length === 12 && E.TRAITS.every((t) => new Set(t).size === 3));
+  E.SIGNS.forEach((_, i) => assert.ok(E.skillOf(null, i).gain));
+});
 const S = (r) => r.map((x) => x.skill);
 test("지목하는 특기", () => {
   const D = [3, 1, 5, 0]; // 문제 점수 30, 10, 0(가장 깊음), 미제출 0

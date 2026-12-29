@@ -133,7 +133,9 @@ try {
   check(other.status === "blocked", "다른 기기에서 같은 이름으로 들어와도 막히지 않음");
 
   const score = {}, outs = {};
-  await step("next"); await settle("규칙 화면");
+  await step("next"); await settle("자기소개");
+  await step("next"); await settle("특기 설명");
+  await step("next"); await settle("작전 짜기");
   for (let r = 1; r <= ROUNDS; r++) {
     await step("next"); await settle("미션 소개");
     await step("view");

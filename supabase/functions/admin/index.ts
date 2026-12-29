@@ -432,28 +432,31 @@ Deno.serve(async (req) => {
     ["aquarius", "♒", "물병자리", 120, 218, "엉뚱한 발명가", "엉뚱한 발상", "alt", null],
     ["pisces", "♓", "물고기자리", 219, 320, "마음을 읽는 몽상가", "공감", "copy", null],
   ].map(([id, icon, name, from, to, title, skill, fx, v]) => ({ id, icon, name, from, to, title, skill, fx, v }));
-  // 특기 목록. aim: 회의하면서 다른 조 하나를 지목 / info: 다른 조와 겨루는 미션(info)의 특기 시간에만 / 나머지는 저절로
+  // 자기소개에 쓰는 성격 키워드. '나와 맞다, 아니다'를 이야기하기 좋게 장점과 애교 있는 약점을 섞었습니다.
+  const TRAITS = [["추진력", "솔직함", "급한 성격"], ["꾸준함", "느긋함", "황소고집"], ["말솜씨", "호기심", "변덕"], ["다정함", "깊은 정", "걱정 많음"], ["자신감", "의리", "칭찬에 약함"], ["꼼꼼함", "계획적", "완벽주의"],
+    ["공평함", "사교성", "결정이 어려움"], ["집중력", "예리한 직감", "비밀이 많음"], ["긍정적", "자유로움", "즉흥적"], ["책임감", "현실적", "일 욕심"], ["독창성", "독립심", "엉뚱함"], ["공감 능력", "상상력", "눈물 많음"]];
+  // 특기 목록. gain: 점수가 어떻게 바뀌는지 짧게 / aim: 회의하면서 다른 조 하나를 지목 / info: 다른 조와 겨루는 미션(info)의 특기 시간에만 / 나머지는 저절로
   //   foe: 상대에게 손해가 될 수 있어 철벽에 막힙니다   v: 점수를 정할 수 있는 특기의 처음 값
   const FX = {
-    duel: { name: "결투", aim: true, foe: true, v: 10, text: (v) => "지목한 조와 점수 대결! 이기면 " + v + "점을 빼앗고, 지면 " + v + "점을 내줘요" },
-    steal: { name: "가로채기", aim: true, foe: true, v: 10, text: (v) => "지목한 조의 이번 라운드 점수에서 " + v + "점까지 빼앗아요" },
-    swap: { name: "맞바꾸기", aim: true, foe: true, text: () => "지목한 조와 이번 라운드 점수를 통째로 맞바꿔요. 손해가 될 수도!" },
-    share: { name: "반씩 나누기", aim: true, foe: true, text: () => "지목한 조와 이번 라운드 점수를 합쳐 똑같이 나눠요" },
-    ally: { name: "동맹", aim: true, v: 10, text: (v) => "지목한 조와 우리 조가 모두 문제 점수를 얻으면 두 조 다 +" + v },
-    copy: { name: "따라 받기", aim: true, text: () => "지목한 조의 이번 라운드 점수가 더 높으면 우리도 그만큼 받아요" },
-    bet: { name: "1등 예언", aim: true, v: 20, text: (v) => "지목한 조가 이번 라운드 문제 점수 1등이면 +" + v },
-    spy: { name: "훔쳐보기", info: true, text: () => "다른 조 한 곳의 선택을 훔쳐봐요" },
-    scale: { name: "견주어 보기", info: true, text: () => "선택지 2개 중 더 몰린 쪽을 봐요" },
-    danger: { name: "위험 감지", info: true, text: () => "지금 가장 위험한 선택을 봐요" },
-    alt: { name: "답 두 개", info: true, text: () => "답을 2개 내고 높은 점수를 받아요" },
-    shield: { name: "철벽", v: 10, text: (v) => "우리 조 점수를 노리는 특기를 모두 막고, 문제를 틀려 0점이어도 " + v + "점을 받아요" },
-    floor: { name: "최소 보장", v: 20, text: (v) => "우리 조 이번 라운드 점수가 " + v + "점보다 낮으면 " + v + "점까지 채워 줘요" },
-    baton: { name: "다음 대장 응원", v: 15, text: (v) => "다음 라운드에 우리 조가 문제 점수를 얻으면 +" + v },
-    top: { name: "1등 보너스", v: 15, text: (v) => "우리 조가 이번 라운드 문제 점수 1등이면 +" + v },
-    comfort: { name: "다시 일어나기", v: 20, text: (v) => "지난 라운드 문제 점수가 0점이었으면 +" + v },
-    neighbor: { name: "옆 조 응원", v: 10, text: (v) => "옆 조가 문제 점수를 얻으면 +" + v },
-    plus: { name: "추가 점수", v: 10, text: (v) => "문제 점수를 얻으면 +" + v },
-    gamble: { name: "한 방", v: 20, text: (v) => "문제 점수를 얻으면 +" + v + ", 0점이면 −" + Math.round(v / 2) },
+    duel: { name: "결투", gain: (v) => "±" + v + "점", aim: true, foe: true, v: 10, text: (v) => "지목한 조와 점수 대결! 이기면 " + v + "점을 빼앗고, 지면 " + v + "점을 내줘요" },
+    steal: { name: "가로채기", gain: (v) => "최대 +" + v + "점", aim: true, foe: true, v: 10, text: (v) => "지목한 조의 이번 라운드 점수에서 " + v + "점까지 빼앗아요" },
+    swap: { name: "맞바꾸기", gain: () => "점수 맞바꾸기", aim: true, foe: true, text: () => "지목한 조와 이번 라운드 점수를 통째로 맞바꿔요. 손해가 될 수도!" },
+    share: { name: "반씩 나누기", gain: () => "점수 반씩", aim: true, foe: true, text: () => "지목한 조와 이번 라운드 점수를 합쳐 똑같이 나눠요" },
+    ally: { name: "동맹", gain: (v) => "두 조 +" + v + "점", aim: true, v: 10, text: (v) => "지목한 조와 우리 조가 모두 문제 점수를 얻으면 두 조 다 +" + v },
+    copy: { name: "따라 받기", gain: () => "상대 점수까지", aim: true, text: () => "지목한 조의 이번 라운드 점수가 더 높으면 우리도 그만큼 받아요" },
+    bet: { name: "1등 예언", gain: (v) => "+" + v + "점", aim: true, v: 20, text: (v) => "지목한 조가 이번 라운드 문제 점수 1등이면 +" + v },
+    spy: { name: "훔쳐보기", gain: () => "힌트", info: true, text: () => "다른 조 한 곳의 선택을 훔쳐봐요" },
+    scale: { name: "견주어 보기", gain: () => "힌트", info: true, text: () => "선택지 2개 중 더 몰린 쪽을 봐요" },
+    danger: { name: "위험 감지", gain: () => "힌트", info: true, text: () => "지금 가장 위험한 선택을 봐요" },
+    alt: { name: "답 두 개", gain: () => "답 2개", info: true, text: () => "답을 2개 내고 높은 점수를 받아요" },
+    shield: { name: "철벽", gain: (v) => "방어 · 최소 " + v + "점", v: 10, text: (v) => "우리 조 점수를 노리는 특기를 모두 막고, 문제를 틀려 0점이어도 " + v + "점을 받아요" },
+    floor: { name: "최소 보장", gain: (v) => "최소 " + v + "점", v: 20, text: (v) => "우리 조 이번 라운드 점수가 " + v + "점보다 낮으면 " + v + "점까지 채워 줘요" },
+    baton: { name: "다음 대장 응원", gain: (v) => "다음 라운드 +" + v + "점", v: 15, text: (v) => "다음 라운드에 우리 조가 문제 점수를 얻으면 +" + v },
+    top: { name: "1등 보너스", gain: (v) => "+" + v + "점", v: 15, text: (v) => "우리 조가 이번 라운드 문제 점수 1등이면 +" + v },
+    comfort: { name: "다시 일어나기", gain: (v) => "+" + v + "점", v: 20, text: (v) => "지난 라운드 문제 점수가 0점이었으면 +" + v },
+    neighbor: { name: "옆 조 응원", gain: (v) => "+" + v + "점", v: 10, text: (v) => "옆 조가 문제 점수를 얻으면 +" + v },
+    plus: { name: "추가 점수", gain: (v) => "+" + v + "점", v: 10, text: (v) => "문제 점수를 얻으면 +" + v },
+    gamble: { name: "한 방", gain: (v) => "+" + v + " / −" + Math.round(v / 2) + "점", v: 20, text: (v) => "문제 점수를 얻으면 +" + v + ", 0점이면 −" + Math.round(v / 2) },
     custom: { name: "직접 쓰기", own: true, text: () => "" },
   };
   const SKILLS = SIGNS.map((s) => ({ fx: s.fx, name: s.skill, v: s.v, text: null }));
@@ -461,7 +464,7 @@ Deno.serve(async (req) => {
   function skillOf(skills, sign) {
     const mine = (skills || SKILLS)[sign], k = FX[mine.fx] ? mine : SKILLS[sign], f = FX[k.fx]; // 없어진 효과가 저장돼 있으면 처음 특기로
     const v = f.v ? k.v || f.v : null;
-    return { fx: k.fx, name: k.name, v, text: f.own ? k.text : f.text(v), aim: !!f.aim, info: !!f.info, own: !!f.own };
+    return { fx: k.fx, name: k.name, v, text: f.own ? k.text : f.text(v), aim: !!f.aim, info: !!f.info, own: !!f.own, gain: f.gain ? f.gain(v) : "" };
   }
 
   const MISSIONS = [
@@ -476,7 +479,7 @@ Deno.serve(async (req) => {
   ];
   const mission = (id) => MISSIONS.find((m) => m.id === id);
   const LAVA = [10, 20, 30, 40, 50];
-  const PHASES = { LOBBY: "입장 · 캐릭터 확인", RULES: "규칙 · 작전 짜기", BRIEF: "미션 소개 · 대장 뽑기", MEET: "작전 회의", SKILL: "특기 사용 · 마지막 수정", VOTE: "변명 투표", REVEAL: "결과 공개", RESULTS: "시상" };
+  const PHASES = { LOBBY: "입장 · 캐릭터 확인", INTRO: "별자리 자기소개", GUIDE: "별자리 특기 설명", RULES: "규칙 · 작전 짜기", BRIEF: "미션 소개 · 대장 뽑기", MEET: "작전 회의", SKILL: "특기 사용 · 마지막 수정", VOTE: "변명 투표", REVEAL: "결과 공개", RESULTS: "시상" };
 
   // ── 간식 실종 사건 ───────────────────────────────────────────────
   // p0~p4 = 사람, i0~i4 = 물건. 다섯 층에 한 명씩, 물건도 하나씩.
@@ -762,7 +765,7 @@ Deno.serve(async (req) => {
   // ── 상태 만들기 ──────────────────────────────────────────────────
   function newState(old) {
     return { phase: "LOBBY", round: 0, r: {}, timer: { ends: null, left: null }, award: 0, adjust: [], tick: 0,
-      settings: Object.assign({ meet: 120, skill: 30, vote: 60, sound: true, staff: false, auto: true }, old && old.settings),
+      settings: Object.assign({ intro: 300, meet: 120, skill: 30, vote: 60, sound: true, staff: false, auto: true }, old && old.settings),
       plan: old && old.plan ? old.plan : MISSIONS.map((m) => m.id), content: old && old.content ? old.content : copy(CONTENT), skills: old && old.skills ? old.skills : copy(SKILLS) };
   }
   // 우리 100명이 아직 남아 있으면 설문을 받습니다
@@ -959,7 +962,9 @@ Deno.serve(async (req) => {
     const st = G.state, M = st.round ? missionNow(st) : null;
     const round = () => { st.phase = "BRIEF"; st.r[st.round] = st.r[st.round] || {}; };
     switch (st.phase) {
-      case "LOBBY": st.phase = "RULES"; return;
+      case "LOBBY": st.phase = "INTRO"; setTimer(st, now, st.settings.intro || 300); return;
+      case "INTRO": st.phase = "GUIDE"; noTimer(st); return;
+      case "GUIDE": st.phase = "RULES"; return;
       case "RULES": if (!active(G).length) fail("입장한 참가자가 아직 없어요"); st.round = 1; round(); return;
       case "BRIEF": openMeet(G, now, ops); st.phase = "MEET"; return;
       case "MEET":
@@ -978,7 +983,9 @@ Deno.serve(async (req) => {
     const st = G.state, R = cur(st), M = st.round ? missionNow(st) : null;
     switch (st.phase) {
       case "LOBBY": return fail("첫 화면이에요");
-      case "RULES": st.phase = "LOBBY"; return;
+      case "INTRO": st.phase = "LOBBY"; noTimer(st); return;
+      case "GUIDE": st.phase = "INTRO"; setTimer(st, now, 60); return;
+      case "RULES": st.phase = "GUIDE"; return;
       case "BRIEF": if (st.round > 1) { st.round--; st.phase = "REVEAL"; } else { st.phase = "RULES"; st.round = 0; } return;
       case "MEET": st.phase = "BRIEF"; doing(G, ops, { op: "clear", round: st.round }); st.r[st.round] = {}; noTimer(st); return;
       case "SKILL": st.phase = "MEET"; setTimer(st, now, 30); return;
@@ -1000,7 +1007,7 @@ Deno.serve(async (req) => {
     else if (name === "prev") prev(G, now, ops);
     else if (name === "timer") {
       const t = st.timer, paused = t.left != null;
-      if (!["MEET", "SKILL", "VOTE"].includes(st.phase)) fail("지금은 타이머가 없어요");
+      if (!["INTRO", "MEET", "SKILL", "VOTE"].includes(st.phase)) fail("지금은 타이머가 없어요");
       if (a.do === "pause" && !paused) st.timer = { ends: null, left: Math.max(0, t.ends - now) };
       else if (a.do === "resume" && paused) st.timer = { ends: now + t.left, left: null };
       else if (a.do === "add") { if (paused) t.left += 30000; else t.ends = Math.max(now, t.ends) + 30000; }
@@ -1060,7 +1067,7 @@ Deno.serve(async (req) => {
     } else if (name === "settings") {
       const s = a.settings || {}, num = (v, lo, hi, what) => { const n = Number(v); return intIn(n, lo, hi) ? n : fail(what + "은(는) " + lo + "~" + hi + "초로 적어 주세요"); };
       if (!!s.staff !== st.settings.staff && st.phase !== "LOBBY") fail("운영진 참여는 게임을 시작하기 전에만 바꿀 수 있어요");
-      st.settings = { meet: num(s.meet, 10, 900, "회의 시간"), skill: num(s.skill, 5, 300, "특기 시간"), vote: num(s.vote, 10, 300, "투표 시간"), sound: !!s.sound, staff: !!s.staff, auto: s.auto !== false };
+      st.settings = { intro: s.intro == null ? st.settings.intro || 300 : num(s.intro, 30, 1800, "자기소개 시간"), meet: num(s.meet, 10, 900, "회의 시간"), skill: num(s.skill, 5, 300, "특기 시간"), vote: num(s.vote, 10, 300, "투표 시간"), sound: !!s.sound, staff: !!s.staff, auto: s.auto !== false };
     } else if (name === "skills") {
       const list = a.reset ? copy(SKILLS) : Array.isArray(a.skills) ? a.skills : [];
       if (list.length !== 12) fail("특기 12개를 모두 정해 주세요");
@@ -1137,7 +1144,7 @@ Deno.serve(async (req) => {
     const st = G.state, R = cur(st), some = (list, n) => shuffle(list).slice(0, n);
     if (G.run !== "rehearsal") fail("리허설에서만 쓸 수 있어요");
     const people = active(G), human = (no) => people.some((p) => p.team_no === no && p.joined);
-    if (st.phase === "LOBBY" || st.phase === "RULES") some(people.filter((p) => !p.joined && !p.survey), 40).forEach((p) => doing(G, ops, { op: "survey", pid: p.pid, survey: [Math.random() < 0.6, Math.random() < 0.4, Math.random() < 0.5] }));
+    if (["LOBBY", "INTRO", "GUIDE", "RULES"].includes(st.phase)) some(people.filter((p) => !p.joined && !p.survey), 40).forEach((p) => doing(G, ops, { op: "survey", pid: p.pid, survey: [Math.random() < 0.6, Math.random() < 0.4, Math.random() < 0.5] }));
     else if (st.phase === "BRIEF") some(teamNos(G).filter((no) => !capOf(G, st.round, no) && !human(no)), 4).forEach((no) => {
       const list = eligible(G, no);
       if (list.length) doing(G, ops, { op: "captain", round: st.round, team_no: no, pid: pickOne(list).pid });
@@ -1168,7 +1175,7 @@ Deno.serve(async (req) => {
   }
 
   const ACTIONS = ["next", "prev", "timer", "captain", "answer", "hide", "redeal", "hint", "sign", "signs", "unlink", "plan", "content", "settings", "skills", "adjust", "adjust_delete", "restart", "bots"];
-  root.StarcrewEngine = { SIGNS, FX, SKILLS, skillOf, MISSIONS, LAVA, PHASES, CASES, CONTENT, AWARD_NAMES, PROXY, ACTIONS, mission, signOf, parseSign, clueTexts, solveCase, caseAnswer, validAnswer, answerText, readAnswer,
+  root.StarcrewEngine = { SIGNS, TRAITS, FX, SKILLS, skillOf, MISSIONS, LAVA, PHASES, CASES, CONTENT, AWARD_NAMES, PROXY, ACTIONS, mission, signOf, parseSign, clueTexts, solveCase, caseAnswer, validAnswer, answerText, readAnswer,
     lavaLimit, groupsOf, neighbor, decide, settle, revealPlan, eligible, coList, options, useSkill, outings, active, inGame, teamNos, teamName, label, josa, capOf, answerOf, missionNow, totals, ranking, awards, awardList, newState, publicState, adminView, act, apply, makeBots, rehearse, resultTable, surveyOpen };
 })(globalThis);
 // ▲ starcrew-engine
