@@ -203,7 +203,7 @@
 
   // ── 미션 ──
   const pace = (st) => Math.round(Z.teams.length * 0.75) * (st.settings.pace || E.PACE); // 한 라운드에 네 조 가운데 세 조쯤은 능력이 나옵니다
-  const minutes = (st) => Math.round((690 + (st.settings.intro || 300) + (st.settings.practice === false ? 0 : 89 + pace(st) + Math.min(60, st.settings.meet) + st.settings.skill) + st.plan.reduce((a, id) => { const m = E.mission(id); return a + 89 + pace(st) + st.settings.meet + m.extra + st.settings.skill + (id === "excuse" ? E.voteSec(st) : 0); }, 0)) / 60);
+  const minutes = (st) => Math.round((690 + E.introSec(st) + (st.settings.practice === false ? 0 : 89 + pace(st) + Math.min(60, st.settings.meet) + st.settings.skill) + st.plan.reduce((a, id) => { const m = E.mission(id); return a + 89 + pace(st) + st.settings.meet + m.extra + st.settings.skill + (id === "excuse" ? E.voteSec(st) : 0); }, 0)) / 60);
   function drawPlan(st) {
     const save = (plan, b) => act("plan", { plan }, b, "미션 순서를 저장했어요"), done = E.played(st), off = E.MISSIONS.filter((m) => !st.plan.includes(m.id));
     fill(ui.order, [Z.teams.length, st.plan, st.round, st.phase, st.settings, st.practice], () => [h("h2", "미션 순서"), h("div.sub", st.plan.length + "라운드 · " + (st.settings.practice === false ? "" : "연습까지 ") + "약 " + minutes(st) + "분. 시간이 모자라면 미션을 빼세요. 라운드 수가 조원 수와 같으면 모두 딱 한 번씩 나가요. 라운드가 적으면 공동 출전자가 함께 나가고, 많으면 한 번 더 나가요."),
@@ -282,9 +282,9 @@
     drawSkills(st);
     fill(ui.conf, [st.settings, st.plan, Z.teams.length], () => {
       const s = st.settings, num = (label, v) => { const i = h("input.sel", { type: "number", value: v }); return [h("label.sub", label, i), i]; };
-      const [i, intro] = num("자기소개 시간(초)", s.intro || 300), [a, meet] = num("회의 시간(초)", s.meet), [b, skill] = num("능력 시간(초)", s.skill), [c, vote] = num("변명 투표 시간(초)", E.voteSec(st)), [d, speed] = num("능력 연출 하나(초, 2~6)", s.pace || E.PACE);
+      const [i, intro] = num("자기소개 시간(초)", E.introSec(st)), [a, meet] = num("회의 시간(초)", s.meet), [b, skill] = num("능력 시간(초)", s.skill), [c, vote] = num("변명 투표 시간(초)", E.voteSec(st)), [d, speed] = num("능력 연출 하나(초, 2~6)", s.pace || E.PACE);
       Object.assign(speed, { min: 2, max: 6, step: 0.5 });
-      const save = async (x) => { await act("settings", { settings: { intro: intro.value, meet: meet.value, skill: skill.value, read: vote.value, vote: Math.min(300, vote.value) /* 예전 서버용 */, pace: speed.value, practice: practice.checked, sound: sound.checked, staff: staff.checked, auto: auto.checked } }, x, "설정을 저장했어요"); forced(ui.conf); paint(); };
+      const save = async (x) => { await act("settings", { settings: { hello: intro.value, intro: intro.value /* 예전 서버용 */, meet: meet.value, skill: skill.value, read: vote.value, vote: Math.min(300, vote.value) /* 예전 서버용 */, pace: speed.value, practice: practice.checked, sound: sound.checked, staff: staff.checked, auto: auto.checked } }, x, "설정을 저장했어요"); forced(ui.conf); paint(); };
       const check = (on) => h("input", { type: "checkbox", checked: on, onchange: () => save() }); // 체크는 누르는 즉시 저장
       const sound = check(s.sound), staff = check(s.staff), auto = check(s.auto !== false), practice = check(s.practice !== false);
       return [h("h2", "설정"), h("div.ca-form", i, a, b, c, d), h("label.check", practice, "본게임 전에 연습 문제 한 번 하기 (점수는 남지 않음)"), h("label.check", auto, "답을 내지 않은 조는 무작위로 자동 선택 (끄면 '미제출'로 0점)"), h("label.check", sound, "발표 화면 효과음"), h("label.check", staff, "운영진 조도 게임에 참가"),

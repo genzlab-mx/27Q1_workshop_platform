@@ -102,7 +102,9 @@ test("리허설은 실제 명단으로, 입장하지 않은 사람도 모두 참
 });
 test("입장 → 자기소개 → 능력 설명 → 작전 짜기, 거꾸로도 된다", () => {
   const G = game();
-  go(G, "settings", { settings: { ...G.state.settings, intro: 90 } });
+  assert.equal(E.introSec(G.state), 600); assert.equal(E.introSec({ settings: { intro: 300 } }), 600); // 예전 기본값도 10분으로
+  go(G, "settings", { settings: { ...G.state.settings, hello: 300 } }); assert.equal(E.introSec(G.state), 300); // 직접 5분으로 정하면 5분
+  go(G, "settings", { settings: { ...G.state.settings, hello: 90 } });
   go(G, "next"); assert.equal(G.state.phase, "INTRO"); assert.equal(E.publicState(G).ends, 91000);
   go(G, "timer", { do: "add" }); assert.equal(G.state.timer.ends, 121000);
   go(G, "next"); assert.equal(G.state.phase, "GUIDE"); assert.equal(G.state.timer.ends, null);

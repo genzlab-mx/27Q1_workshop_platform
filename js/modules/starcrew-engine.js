@@ -368,7 +368,7 @@
   // ── 상태 만들기 ──────────────────────────────────────────────────
   function newState(old) {
     return { phase: "LOBBY", round: 0, r: {}, timer: { ends: null, left: null }, award: 0, adjust: [], tick: 0,
-      settings: Object.assign({ intro: 300, meet: 120, skill: 30, read: 120, pace: PACE, sound: true, staff: false, auto: true, practice: true }, old && old.settings),
+      settings: Object.assign({ meet: 120, skill: 30, read: 120, pace: PACE, sound: true, staff: false, auto: true, practice: true }, old && old.settings),
       plan: old && old.plan ? old.plan : MISSIONS.map((m) => m.id), content: old && old.content ? old.content : copy(CONTENT), skills: old && old.skills ? old.skills : copy(SKILLS) };
   }
   // 우리 100명이 아직 남아 있으면 설문을 받습니다
@@ -507,6 +507,8 @@
     return fx === "danger" ? peek.danger : fail("지금 쓸 수 있는 능력이 아니에요");
   }
   // 변명 투표: 자기 조를 뺀 모든 변명을 읽고 하나를 고릅니다. 뒤에 나온 변명이 불리하지 않게 사람마다 차례를 섞습니다.
+  // 자기소개 시간. 예전 기본값(intro 300)이 저장돼 있으면 새 기본값 10분을 씁니다
+  const introSec = ({ settings: s }) => s.hello || (s.intro && s.intro !== 300 ? s.intro : 600);
   const voteSec = (st) => st.settings.read || 120;
   function openVote(G, now) {
     const st = G.state, R = cur(st), hidden = R.hidden || [];
@@ -579,7 +581,7 @@
     const st = G.state, M = st.round ? missionNow(st) : null;
     const round = () => { st.phase = "BRIEF"; st.r[st.round] = st.r[st.round] || {}; };
     switch (st.phase) {
-      case "LOBBY": st.phase = "INTRO"; setTimer(st, now, st.settings.intro || 300); return;
+      case "LOBBY": st.phase = "INTRO"; setTimer(st, now, introSec(st)); return;
       case "INTRO": st.phase = "GUIDE"; noTimer(st); return;
       case "GUIDE": if (st.settings.practice === false) st.phase = "RULES"; else { st.practice = true; st.r = {}; st.round = 1; round(); } return;
       case "RULES": if (!active(G).length) fail("입장한 참가자가 아직 없어요"); st.round = 1; round(); return;
@@ -697,7 +699,7 @@
       if (!!s.staff !== st.settings.staff && st.phase !== "LOBBY") fail("운영진 참여는 게임을 시작하기 전에만 바꿀 수 있어요");
       const pace = s.pace == null ? st.settings.pace || PACE : Number(s.pace);
       if (!(pace >= 2 && pace <= 6)) fail("능력 하나를 보여 주는 시간은 2~6초로 적어 주세요");
-      st.settings = { pace, practice: s.practice == null ? st.settings.practice !== false : !!s.practice, intro: s.intro == null ? st.settings.intro || 300 : num(s.intro, 30, 1800, "자기소개 시간"), meet: num(s.meet, 10, 900, "회의 시간"), skill: num(s.skill, 5, 300, "능력 시간"), read: s.read == null ? voteSec(st) : num(s.read, 10, 600, "투표 시간"), sound: !!s.sound, staff: !!s.staff, auto: s.auto !== false };
+      st.settings = { pace, practice: s.practice == null ? st.settings.practice !== false : !!s.practice, hello: s.hello != null ? num(s.hello, 30, 1800, "자기소개 시간") : s.intro != null && Number(s.intro) !== 300 ? num(s.intro, 30, 1800, "자기소개 시간") : introSec(st), meet: num(s.meet, 10, 900, "회의 시간"), skill: num(s.skill, 5, 300, "능력 시간"), read: s.read == null ? voteSec(st) : num(s.read, 10, 600, "투표 시간"), sound: !!s.sound, staff: !!s.staff, auto: s.auto !== false };
     } else if (name === "skills") {
       const list = a.reset ? copy(SKILLS) : Array.isArray(a.skills) ? a.skills : [];
       if (list.length !== 12) fail("능력 12개를 모두 정해 주세요");
@@ -809,5 +811,5 @@
 
   const ACTIONS = ["next", "prev", "skip", "timer", "captain", "answer", "hide", "redeal", "hint", "sign", "signs", "unlink", "plan", "content", "settings", "skills", "adjust", "adjust_delete", "restart", "bots"];
   root.StarcrewEngine = { SIGNS, TRAITS, FX, SKILLS, skillOf, MISSIONS, PRACTICE, PACE, LAVA, PHASES, CASES, CONTENT, AWARD_NAMES, PROXY, ACTIONS, mission, signOf, parseSign, clueTexts, solveCase, caseAnswer, validAnswer, answerText, readAnswer,
-    voteSec, lavaLimit, groupsOf, neighbor, decide, settle, revealPlan, eligible, coList, options, useSkill, outings, active, inGame, teamNos, teamName, label, josa, capOf, answerOf, missionNow, waiting, played, practiceOf, totals, ranking, awards, awardList, newState, publicState, adminView, act, apply, makeBots, rehearse, resultTable, surveyOpen };
+    introSec, voteSec, lavaLimit, groupsOf, neighbor, decide, settle, revealPlan, eligible, coList, options, useSkill, outings, active, inGame, teamNos, teamName, label, josa, capOf, answerOf, missionNow, waiting, played, practiceOf, totals, ranking, awards, awardList, newState, publicState, adminView, act, apply, makeBots, rehearse, resultTable, surveyOpen };
 })(globalThis);
