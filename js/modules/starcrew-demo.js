@@ -59,7 +59,7 @@
 
   // 원하는 장면까지 가짜 참가자만으로 진행합니다.
   function jump() {
-    const g = G(), st = () => g.state, want = q("smission") || "hundred", role = q("srole"), award = Number(q("sstep")) || 0;
+    const g = G(), st = () => g.state, want = q("spractice") ? "quiz" : q("smission") || "hundred", role = q("srole"), award = Number(q("sstep")) || 0;
     const go = (name, a) => E.act(g, name, a || {}, Date.now());
     const p = me();
     if (q("ssign") !== "none") p.sign = q("ssign") == null ? 4 : Number(q("ssign")); else p.sign = null;
@@ -88,7 +88,7 @@
     }
   }
   function fillMine(g, p) {
-    const s = g.state, id = s.r[s.round].id, v = { hundred: 40, lava: 3, values: [0, 1, 2, 3, 4], island: [0, 3, 5], excuse: s.content.excuse.words.join("가 ") + "를 막고 있어서 계단으로 걸어왔습니다", cave: 3, case: [1, 2], nego: "share" }[id];
+    const s = g.state, id = s.r[s.round].id, v = { quiz: 14, hundred: 40, lava: 3, values: [0, 1, 2, 3, 4], island: [0, 3, 5], excuse: s.content.excuse.words.join("가 ") + "를 막고 있어서 계단으로 걸어왔습니다", cave: 3, case: [1, 2], nego: "share" }[id];
     if (id === "values") E.apply(g, { op: "rank", round: s.round, team_no: p.team_no, rank: [0, 2, 1, 3, 4] });
     E.apply(g, { op: "answer", round: s.round, team_no: p.team_no, data: { v }, pid: p.pid });
   }

@@ -161,11 +161,11 @@
 
   // 연습은 라운드 1과 번호가 같아서 따로 구분합니다
   const roundKey = (pub) => (pub.practice ? "연습" : pub.round);
-  const missionOf = (pub) => (pub.practice ? E.PRACTICE : E.mission(pub.mission));
+  const missionOf = (pub) => (!pub.practice ? E.mission(pub.mission) : pub.data && !pub.data.quiz ? { ...E.mission("hundred"), icon: "✏️", name: "연습 문제" } /* 예전 서버 */ : E.PRACTICE);
   // 연습 때만 보이는 도움말 [발표 화면, 휴대폰]
   const COACH = {
     BRIEF: ["조원 한 명이 휴대폰에서 “이번 출전자는 나!”를 눌러 보세요", "조에서 한 명만 ‘이번 출전자는 나!’를 눌러 보세요. 출전자의 별자리 능력을 쓰게 돼요."],
-    MEET: ["지금은 문제만! 함께 의논하고, 출전자가 휴대폰으로 답을 내요", "조원과 의논해서 출전자가 숫자를 제출해요. 능력은 다음 ‘능력 시간’에 써요."],
+    MEET: ["지금은 문제만! 함께 의논하고, 출전자가 휴대폰으로 타워와 층을 내요", "조원과 의논해서 출전자가 답을 제출해요. 능력은 다음 ‘능력 시간’에 써요."],
     SKILL: ["이제 능력! ◎ 지목은 상대 조를 고르고, 💡 정보는 힌트를 봐요. ⚡ 자동은 저절로 적용돼요", "이제 출전자가 능력을 써요. ◎ 지목은 상대 조를 고르고, 💡 정보는 힌트를 봐요. ⚡ 자동은 저절로 적용돼요. 답도 마지막으로 고칠 수 있어요."],
     REVEAL: ["문제 점수 + 능력 점수 = 라운드 점수. 연습 점수는 지우고 0점부터 시작해요!", "문제 점수와 능력 점수를 더한 것이 라운드 점수예요. 연습 점수는 지우고, 본게임은 0점부터 시작해요."],
   };
@@ -292,6 +292,12 @@
       const step = (d) => h("button", { type: "button", onclick: () => set(Math.max(0, Math.min(pub.data.n, (v == null ? Math.round(pub.data.n / 2) : v) + d))) }, signed(d));
       return [h("div.c-num", h("label", input, "명"), step(-5), step(-1), step(1), step(5))];
     },
+    // v = [타워(0 A · 1 B), 층]
+    quiz(p, pub, v, set) {
+      const now = v ? v.slice() : [null, null];
+      const input = h("input", { type: "number", inputMode: "numeric", min: 1, max: 99, value: now[1] == null ? "" : now[1], placeholder: "?", "aria-label": "층", oninput: (e) => { now[1] = e.target.value === "" ? null : Number(e.target.value); set(now.slice(), true); } });
+      return [h("div.c-two", ...E.TOWERS.map((x, i) => opt(x + "타워", now[0] === i, () => { input.blur(); now[0] = i; set(now.slice()); }))), h("div.c-num", h("label", input, "층"))];
+    },
     lava: (p, pub, v, set) => [h("div.c-five", ...E.LAVA.map((x, i) => opt(String(x), v === i + 1, () => set(i + 1), "점")))],
     cave: (p, pub, v, set) => [h("div.c-floors", ...[1, 2, 3, 4, 5].map((x) => opt(x + "층", v === x, () => set(x), x * 10 + "점")))],
     values: (p, pub, v, set) => order(pub.data.items, v || [], set),
@@ -313,6 +319,7 @@
   function question(pub, m) {
     const d = pub.data;
     if (m.id === "hundred") return [h("p.c-sub", pub.practice ? "100명 가운데" : "설문에 답한 " + d.n + "명 가운데"), h("div.c-title", "“" + d.question + "”\n모두 몇 명일까요?")];
+    if (m.id === "quiz") return [h("div.c-title", d.question), h("p.c-sub", "하나만 맞으면 25점, 둘 다 맞으면 50점!")];
     if (m.id === "excuse") return [h("p.c-sub", "이런! " + d.situation + "."), h("div.c-title", "'" + d.words.join("', '") + "'를 넣어\n변명해 보세요")];
     if (m.id === "lava") return [h("div.c-title", m.ask), h("p.c-sub", d.limit + "개 조 이상이 고른 다리는 무너져 0점!")];
     if (m.id === "nego") return null;
@@ -321,14 +328,15 @@
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   // 답을 고르고 내는 상자. alt: 능력으로 내는 두 번째 답
   function answerBox(p, pub, me, m, alt) {
-    const slot = alt ? "alt" : "v", saved = (alt ? me.alt : me.answer) || null, v = slot in p.form ? p.form[slot] : saved ? saved.v : null;
+    const quiz = m.id === "quiz", pack = (x) => (quiz && x ? E.quizJoin(x) : x);
+    const slot = alt ? "alt" : "v", saved = (alt ? me.alt : me.answer) || null, v = slot in p.form ? p.form[slot] : saved ? (quiz ? E.quizSplit(saved.v) : saved.v) : null;
     const set = (x, quiet) => { p.form[slot] = x; if (!quiet) draw(p); };
     const full = (x) => E.validAnswer(m.id, { v: x }, { excuse: pub.data }, pub.data.n);
-    const text = m.id === "hundred" || m.id === "excuse", done = saved && same(saved.v, v);
+    const text = quiz || m.id === "hundred" || m.id === "excuse", done = saved && same(saved.v, pack(v));
     return box(alt ? h("h3", "⚗️ " + skill(me.crew.find((x) => x.now === 1).sign).name + ": 두 번째 답") : question(pub, m), alt ? h("p.c-sub", "두 답 가운데 점수가 높은 쪽을 받아요.") : null, ...EDIT[m.id](p, pub, v, set),
       h("button.c-gold", { type: "button", disabled: p.busy || (!text && (done || !full(v))), onclick: () => {
-        const x = slot in p.form ? p.form[slot] : v;
-        if (!full(x)) return p.ctx.toast(m.id === "excuse" ? "두 단어를 모두 넣어 한 문장으로 적어 주세요" : m.id === "hundred" ? "0~" + pub.data.n + " 사이 숫자를 적어 주세요" : "답을 골라 주세요");
+        const x = pack(slot in p.form ? p.form[slot] : v);
+        if (!full(x)) return p.ctx.toast(m.id === "excuse" ? "두 단어를 모두 넣어 한 문장으로 적어 주세요" : quiz ? "타워를 고르고, 층을 1~99 사이 숫자로 적어 주세요" : m.id === "hundred" ? "0~" + pub.data.n + " 사이 숫자를 적어 주세요" : "답을 골라 주세요");
         act(p, pub, "answer", { p_data: { v: x }, p_alt: !!alt }, () => { delete p.form[slot]; if (!alt && pub.phase === "SKILL") p.form.own = true; });
       } }, p.busy ? "보내는 중…" : done ? "✓ 제출 완료" : saved ? "바꿔서 다시 제출" : "제출하기"),
       saved ? h("p.c-sub", (picked(me, pub) ? "🎲 회의 때 답을 내지 않아 무작위로 골랐어요.\n" : "") + "제출한 답: " + E.answerText(m.id, saved, contentOf(pub)) + "\n마감 전까지 바꿀 수 있어요.") : null);
@@ -477,7 +485,8 @@
   // 문제 그림
   function problem(pub) {
     const d = pub.data;
-    switch (pub.mission) {
+    switch (missionOf(pub).id) {
+      case "quiz": return [h("div.cs-q.small", d.question), chips(E.TOWERS.map((x) => ({ t: x + "타워" })).concat({ t: "? 층" })), h("div.cs-text", "타워는 고르고, 층은 숫자로 적어 주세요 · 하나만 맞으면 25점, 둘 다 맞으면 50점")];
       case "hundred": return [h("div.cs-q", "“" + d.question + "”"), h("div.cs-text", (pub.practice ? "" : "설문에 답한 ") + d.n + "명 가운데 몇 명일까요?")];
       case "lava": return [h("div.cs-q.small", "어느 다리로 건널까요?"), chips(E.LAVA.map((x) => ({ t: x + "점", cls: ".lava" }))), h("div.cs-text", d.limit + "개 조 이상이 고른 다리는 무너져 0점!")];
       case "values": return [h("div.cs-q.small", "우리 출전자에게 중요한 순서는?"), chips(d.items.map((x) => ({ t: x }))), h("div.cs-text", "출전자는 힌트 금지! 맞은 순위 하나에 10점")];
@@ -491,7 +500,8 @@
   }
   function summary(pub) {
     const s = pub.show, d = pub.data;
-    switch (pub.mission) {
+    switch (missionOf(pub).id) {
+      case "quiz": return h("div.cs-q.small", "정답은 ", h("em", s.answer), " · 둘 다 맞힌 조 " + s.both + "곳, 하나만 맞힌 조 " + s.one + "곳");
       case "hundred": return h("div.cs-q.small", "“" + d.question + "” ", h("em", s.truth + "명"), " / " + s.n + "명");
       case "lava": return chips(E.LAVA.map((x, i) => ({ t: x + "점", s: s.counts[i] >= s.limit ? s.counts[i] + "개 조 · 붕괴!" : s.counts[i] + "개 조", cls: s.counts[i] >= s.limit ? ".bad" : "" })));
       case "cave": if (s.win) return chips(s.counts.map((n, i) => ({ t: i + 1 + "층", s: n + "개 조" + (!n ? "" : i === 4 ? " · 50점!" : " · 0점"), cls: !n ? "" : i === 4 ? ".hot" : ".bad" })));

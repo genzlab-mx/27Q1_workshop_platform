@@ -492,9 +492,15 @@ Deno.serve(async (req) => {
     { id: "case", icon: "🔎", name: "간식 실종 사건", info: false, extra: 120, ask: "단서를 말로 모아 범인과 장소를 찾으세요", rule: "범인 30점 + 장소 20점. 휴대폰은 보여 주지 말고 말로만!", captain: "추리를 정리해 범인을 지목해요" },
     { id: "nego", icon: "👀", name: "보물 눈치싸움", info: false, extra: 0, ask: "상대 조와 보물을 나눌까요, 독차지할까요?", rule: "모두 나누기 30점씩 · 혼자 독차지 50점 · 둘 이상 독차지면 0점", captain: "자리에서 상대 조의 속마음을 짐작하고, 조원과 정해요" },
   ];
-  const mission = (id) => MISSIONS.find((m) => m.id === id);
+  const mission = (id) => (id === "quiz" ? PRACTICE : MISSIONS.find((m) => m.id === id));
   // 본게임 전의 연습 문제. 우리 100명과 같은 방식으로 풀고, 끝나면 답과 점수를 모두 지웁니다.
-  const PRACTICE = { ...mission("hundred"), icon: "✏️", name: "연습 문제", ask: "모두 함께 한 번 해 봐요!", rule: "정답 숫자에 가까울수록 높은 점수! 최대 50점" };
+  // 연습 문제(타워와 층 맞히기). 답은 타워 × 100 + 층으로 묶은 숫자 하나입니다: A 14층 = 14, B 14층 = 114.
+  // DB 에는 숫자를 받는 미션(hundred)으로 알려서 SQL 을 고치지 않아도 됩니다.
+  const PRACTICE = { id: "quiz", icon: "✏️", name: "연습 문제", info: true, extra: 0, ask: "모두 함께 한 번 해 봐요!", rule: "타워와 층 가운데 하나만 맞으면 25점, 둘 다 맞으면 50점!", captain: "의견을 모아 타워와 층을 제출해요" };
+  const TOWERS = ["A", "B"], QUIZ_MAX = 199;
+  const quizSplit = (v) => [Math.floor(v / 100), v % 100];
+  const quizJoin = ([tower, floor]) => (intIn(tower, 0, 1) && intIn(floor, 1, 99) ? tower * 100 + floor : null);
+  const quizHits = (v, truth) => { const a = quizSplit(v), b = quizSplit(truth); return (a[0] === b[0] ? 1 : 0) + (a[1] === b[1] ? 1 : 0); };
   const LAVA = [10, 20, 30, 40, 50];
   const PHASES = { LOBBY: "입장 · 캐릭터 확인", INTRO: "별자리 자기소개", GUIDE: "별자리 능력 설명", RULES: "규칙 · 작전 짜기", BRIEF: "미션 소개 · 출전자 뽑기", MEET: "작전 회의", SKILL: "능력 사용 · 마지막 수정", VOTE: "변명 투표", REVEAL: "결과 공개", RESULTS: "시상" };
 
@@ -553,7 +559,7 @@ Deno.serve(async (req) => {
     island: { items: ["노래방 마이크", "고장 난 우산", "사무실 의자", "오리 튜브", "김장 비닐", "짝 안 맞는 장갑"] },
     excuse: { situation: "중요한 회의에 2시간 늦었다", words: ["오리", "엘리베이터"] },
     case: { pick: 0 },
-    practice: { question: "지구에 100명만 산다면, 아시아에 사는 사람", truth: 59 },
+    practice: { question: "Gen Z Lab사무국 클럽룸은 무슨 타워 몇 층에 있을까요?", tower: 0, floor: 14 },
   };
 
   function fail(message) { const e = new Error(message); e.name = "StarcrewError"; throw e; }
@@ -585,6 +591,7 @@ Deno.serve(async (req) => {
   function validAnswer(id, a, content, n) {
     if (!a || typeof a !== "object") return false;
     if (id === "hundred") return intIn(a.v, 0, n == null ? 500 : n);
+    if (id === "quiz") return intIn(a.v, 1, QUIZ_MAX) && a.v % 100 > 0;
     if (id === "lava" || id === "cave") return intIn(a.v, 1, 5);
     if (id === "values") return Array.isArray(a.v) && a.v.length === 5 && new Set(a.v).size === 5 && a.v.every((x) => intIn(x, 0, 4));
     if (id === "island") return Array.isArray(a.v) && a.v.length === 3 && new Set(a.v).size === 3 && a.v.every((x) => intIn(x, 0, 5));
@@ -597,6 +604,7 @@ Deno.serve(async (req) => {
     if (!a) return "미제출";
     const c = content;
     if (id === "hundred") return a.v + "명";
+    if (id === "quiz") { const [tower, floor] = quizSplit(a.v); return TOWERS[tower] + "타워 " + floor + "층"; }
     if (id === "lava") return LAVA[a.v - 1] + "점 다리";
     if (id === "cave") return a.v + "층";
     if (id === "values") return a.v.map((i) => c.values.items[i]).join(" > ");
@@ -610,13 +618,14 @@ Deno.serve(async (req) => {
     const t = String(text || "").trim(), nums = (t.match(/\d+/g) || []).map(Number);
     let v = null;
     if (id === "hundred" || id === "cave") v = nums[0];
+    else if (id === "quiz") { const w = t.match(/[ab]/i); v = w ? quizJoin([w[0].toLowerCase() === "a" ? 0 : 1, nums[0]]) : null; }
     else if (id === "lava") v = nums[0] > 5 ? LAVA.indexOf(nums[0]) + 1 : nums[0];
     else if (id === "values" || id === "island" || id === "case") v = nums.map((x) => x - 1);
     else if (id === "excuse") v = t;
     else v = /나누|나눔/.test(t) ? "share" : /독차지|독점/.test(t) ? "steal" : null;
     return validAnswer(id, { v }, content, n) ? { v } : fail(id === "excuse" ? "'" + content.excuse.words.join("', '") + "'을(를) 모두 넣어 80자까지 적어 주세요" : "답의 형식을 확인해 주세요");
   }
-  const PROXY = { hundred: "예상 인원을 숫자로 적어 주세요", lava: "다리 점수를 적어 주세요 (10~50)", cave: "층을 적어 주세요 (1~5)", values: "1위부터 번호로 적어 주세요. 예: 3 1 5 2 4", island: "물건 번호 3개를 적어 주세요. 예: 1 3 6", excuse: "변명을 한 문장으로 적어 주세요", case: "범인 번호와 층을 적어 주세요. 예: 2 4", nego: "나누기 또는 독차지" };
+  const PROXY = { quiz: "타워와 층을 적어 주세요. 예: A 14", hundred: "예상 인원을 숫자로 적어 주세요", lava: "다리 점수를 적어 주세요 (10~50)", cave: "층을 적어 주세요 (1~5)", values: "1위부터 번호로 적어 주세요. 예: 3 1 5 2 4", island: "물건 번호 3개를 적어 주세요. 예: 1 3 6", excuse: "변명을 한 문장으로 적어 주세요", case: "범인 번호와 층을 적어 주세요. 예: 2 4", nego: "나누기 또는 독차지" };
 
   // ── 문제 점수 ─────────────────────────────────────────────────────
   const five = (x) => Math.max(0, Math.min(50, Math.round(x / 5) * 5));
@@ -637,6 +646,7 @@ Deno.serve(async (req) => {
   function decide(id, no, a, subs, x) {
     if (!a) return 0;
     const others = x.nos.filter((k) => k !== no && subs[k]).map((k) => subs[k].v);
+    if (id === "quiz") return quizHits(a.v, x.truth) * 25;
     if (id === "hundred") {
       const off = (Math.abs(a.v - x.truth) / Math.max(1, x.n)) * 100;
       return off <= 3 ? 50 : off <= 6 ? 40 : off <= 10 ? 30 : off <= 15 ? 20 : off <= 25 ? 10 : 0;
@@ -739,7 +749,7 @@ Deno.serve(async (req) => {
   // 연습은 라운드 1 자리를 잠시 빌려 씁니다. played: 본게임에서 시작한 라운드 수
   const missionNow = (st) => (st.practice ? PRACTICE : mission(st.plan[st.round - 1]));
   const played = (st) => (st.practice ? 0 : st.round);
-  const practiceOf = (st) => st.content.practice || CONTENT.practice;
+  const practiceOf = (st) => (st.content.practice && st.content.practice.floor ? st.content.practice : CONTENT.practice); // 예전 숫자 문제가 저장돼 있으면 새 문제로
   const inGame = (G) => {
     const staff = new Set(G.teams.filter((t) => t.is_staff).map((t) => t.team_no));
     return G.people.filter((p) => p.team_no != null && (G.state.settings.staff || !staff.has(p.team_no)));
@@ -808,7 +818,7 @@ Deno.serve(async (req) => {
   // 미션 문제 가운데 모두에게 보여도 되는 것
   function brief(G) {
     const st = G.state, R = cur(st), c = st.content, id = missionNow(st).id, nos = R.nos || teamNos(G);
-    if (st.practice) return { question: practiceOf(st).question, n: 100 };
+    if (st.practice) return { quiz: true, question: practiceOf(st).question, n: QUIZ_MAX };
     if (id === "hundred") return { question: c.hundred.questions[c.hundred.pick], n: R.n != null ? R.n : surveyed(G).length };
     if (id === "lava") return { limit: lavaLimit(nos.length) };
     if (id === "values") return { items: c.values.items };
@@ -828,7 +838,7 @@ Deno.serve(async (req) => {
     const out = {
       run: G.run, tick: st.tick, phase: st.phase, round: st.round, rounds: st.plan.length, plan: st.plan, sound: st.settings.sound, staff: st.settings.staff, skills: (inRound && R.skills) || st.skills || SKILLS,
       ends: st.timer.ends, left: st.timer.left, teams: nos.map((no) => ({ no, name: teamName(G, no) })),
-      survey: surveyOpen(st) ? st.content.hundred.questions : null, mission: inRound ? missionNow(st).id : null, data: inRound ? brief(G) : null,
+      survey: surveyOpen(st) ? st.content.hundred.questions : null, mission: inRound ? (st.practice ? "hundred" : missionNow(st).id) : null, data: inRound ? brief(G) : null,
       practice: !!st.practice, split: true /* 모든 미션에 능력 시간이 따로 있음 */, playing: inRound && R.nos ? R.nos : null, autoOn: autoOn(st), auto: ["SKILL", "VOTE"].includes(st.phase) ? (R.nos || []).filter((no) => isAuto(answerOf(G, st.round, no))) : [], at: null, results: null, show: null, ranking: null, awardList: null, award: 0, awards: null,
     };
     if (st.phase === "REVEAL" && R.results) {
@@ -893,7 +903,7 @@ Deno.serve(async (req) => {
       if (co) doing(G, ops, { op: "cocaptain", round: st.round, team_no: no, pid: co.pid });
     });
     R.skills = copy(st.skills || SKILLS); // 이 라운드 동안은 진행자가 능력을 바꿔도 그대로입니다
-    if (st.practice) { R.n = 100; R.truth = practiceOf(st).truth; }
+    if (st.practice) { R.n = QUIZ_MAX; R.truth = quizJoin([practiceOf(st).tower, practiceOf(st).floor]); }
     else if (M.id === "hundred") {
       const done = surveyed(G);
       if (!done.length) fail("설문에 답한 사람이 없어요. '미션' 탭에서 우리 100명을 빼 주세요");
@@ -913,16 +923,18 @@ Deno.serve(async (req) => {
     if (!mission(id).info) return; // 정보 능력은 숫자·선택을 겨루는 미션에서만 씁니다
     R.nos.forEach((no) => {
       const mine = subs[no], others = R.nos.filter((k) => k !== no && subs[k] != null).map((k) => subs[k]);
-      const counts = id === "hundred" ? [mine == null ? 0 : others.filter((v) => v > mine).length, mine == null ? 0 : others.filter((v) => v < mine).length]
+      const high = (v) => (id === "quiz" ? v % 100 : v);
+      const counts = id === "quiz" || id === "hundred" ? [mine == null ? 0 : others.filter((v) => high(v) > high(mine)).length, mine == null ? 0 : others.filter((v) => high(v) < high(mine)).length]
         : id === "island" ? c.island.items.map((_, i) => others.filter((v) => v.includes(i)).length) : LAVA.map((_, i) => others.filter((v) => v === i + 1).length);
       let danger = "아직 다른 조의 답이 없어요";
-      if (id === "hundred") danger = mine == null ? "우리 조 답이 아직 없어요" : mine === R.truth ? "지금 답이 정확해요!" : mine > R.truth ? "실제는 우리 답보다 적어요" : "실제는 우리 답보다 많아요";
+      if (id === "quiz") danger = mine == null ? "우리 조 답이 아직 없어요" : ["타워와 층이 모두 달라요", "타워와 층 가운데 하나만 맞았어요", "지금 답이 정확해요!"][quizHits(mine, R.truth)];
+      else if (id === "hundred") danger = mine == null ? "우리 조 답이 아직 없어요" : mine === R.truth ? "지금 답이 정확해요!" : mine > R.truth ? "실제는 우리 답보다 적어요" : "실제는 우리 답보다 많아요";
       else if (others.length) danger = id === "lava" ? "가장 붐비는 곳: " + name(counts.indexOf(Math.max(...counts))) : id === "cave" ? "가장 깊이 간 조: " + name(Math.max(...others) - 1) : "가장 인기 없는 물건: " + name(counts.indexOf(Math.min(...counts)));
       R.peek[no] = { spy: answerText(id, subs[no] == null ? null : { v: subs[no] }, c), counts, danger };
     });
   }
   // 견주어 보기에서 고를 수 있는 선택지
-  function options(id, c) { return id === "hundred" ? ["우리보다 많이 적은 조", "우리보다 적게 적은 조"] : id === "lava" ? LAVA.map((x) => x + "점 다리") : id === "cave" ? [1, 2, 3, 4, 5].map((x) => x + "층") : c; }
+  function options(id, c) { return id === "quiz" || id === "hundred" ? ["우리보다 많이 적은 조", "우리보다 적게 적은 조"] : id === "lava" ? LAVA.map((x) => x + "점 다리") : id === "cave" ? [1, 2, 3, 4, 5].map((x) => x + "층") : c; }
   // 훔쳐보기 {team} · 견주어 보기 {a, b} · 위험 감지 {} → 화면에 보일 문장
   function useSkill(G, no, sign, q) {
     const fx = skillOf(cur(G.state).skills, sign).fx;
@@ -954,6 +966,7 @@ Deno.serve(async (req) => {
   function randomAnswer(G) {
     const st = G.state, R = cur(st), id = R.id, any = (n) => Math.floor(Math.random() * n);
     if (id === "hundred") return { v: any(R.n + 1) };
+    if (id === "quiz") return { v: quizJoin([any(2), 1 + any(30)]) };
     if (id === "lava" || id === "cave") return { v: 1 + any(5) };
     if (id === "island") return { v: shuffle([0, 1, 2, 3, 4, 5]).slice(0, 3) };
     if (id === "values") return { v: shuffle([0, 1, 2, 3, 4]) };
@@ -987,7 +1000,8 @@ Deno.serve(async (req) => {
     R.results = settle({ id, nos: R.nos, caps, subs, alts, last, skills: R.skills, aims, turn: st.round - 1, name: (no) => teamName(G, no), x: { truth: R.truth, n: R.n, ranks, votes, lines: Object.keys(R.lines || {}).filter((no) => !(R.hidden || []).includes(Number(no))).length, answer } })
       .map((x) => ({ ...x, auto: isAuto(answerOf(G, st.round, x.no)), co: (capOf(G, st.round, x.no, 2) || {}).pid || null, text: id === "excuse" ? (subs[x.no] ? (votes[x.no] || 0) + "표" : "미제출") : id === "values" ? (subs[x.no] && ranks[x.no] ? x.dec / 10 + "개 일치" : ranks[x.no] ? "미제출" : "순위 없음") : answerText(id, x.alt ? alts[x.no] : subs[x.no], st.content) }));
     const count = (v) => Object.values(subs).filter((s) => (Array.isArray(s.v) ? s.v.includes(v) : s.v === v)).length;
-    R.show = id === "hundred" ? { truth: R.truth, n: R.n } : id === "lava" ? { counts: LAVA.map((_, i) => count(i + 1)), limit: lavaLimit(R.nos.length) }
+    const hits = (n) => Object.values(subs).filter((s) => quizHits(s.v, R.truth) === n).length;
+    R.show = id === "quiz" ? { answer: answerText("quiz", { v: R.truth }), truth: R.truth, both: hits(2), one: hits(1) } : id === "hundred" ? { truth: R.truth, n: R.n } : id === "lava" ? { counts: LAVA.map((_, i) => count(i + 1)), limit: lavaLimit(R.nos.length) }
       : id === "cave" ? { counts: [1, 2, 3, 4, 5].map(count), win: caveWin(count(5)) } : id === "island" ? { counts: st.content.island.items.map((_, i) => count(i)) }
       : id === "case" ? { answer: answerText("case", { v: [answer.who, answer.where] }, st.content), right: Object.values(subs).filter((s) => s.v[0] === answer.who && s.v[1] === answer.where).length }
       : id === "nego" ? { steal: count("steal"), share: count("share") }
@@ -1099,7 +1113,7 @@ Deno.serve(async (req) => {
     } else if (name === "unlink") { doing(G, ops, { op: "unlink", pid: personOf(G, a.pid).pid }); quiet = true; }
     else if (name === "plan") {
       const plan = Array.isArray(a.plan) ? a.plan : [], begun = played(st);
-      if (!plan.length || new Set(plan).size !== plan.length || plan.some((id) => !mission(id))) fail("미션을 하나 이상 골라 주세요");
+      if (!plan.length || new Set(plan).size !== plan.length || plan.some((id) => id === "quiz" || !mission(id))) fail("미션을 하나 이상 골라 주세요");
       if (st.phase === "RESULTS") fail("게임이 끝난 뒤에는 바꿀 수 없어요");
       if (plan.length < begun || st.plan.slice(0, begun).some((id, i) => plan[i] !== id)) fail("이미 시작한 미션은 바꿀 수 없어요");
       if (begun && plan.indexOf("hundred") >= begun && !st.plan.includes("hundred")) fail("우리 100명은 시작 전에 설문이 필요해서 지금은 넣을 수 없어요");
@@ -1120,9 +1134,9 @@ Deno.serve(async (req) => {
       else if (id === "case") st.content.case = { pick: intIn(Number(c.pick), 0, CASES.length - 1) ? Number(c.pick) : 0 };
       else if (id === "practice") {
         if (st.practice && st.phase !== "BRIEF") fail("연습이 끝난 뒤에 고칠 수 있어요");
-        const truth = String(c.truth == null ? "" : c.truth).trim();
-        if (!truth || !intIn(Number(truth), 0, 100)) fail("정답은 0~100 사이 숫자로 적어 주세요");
-        st.content.practice = { question: line(c.question, 40, "연습 질문"), truth: Number(truth) };
+        const tower = Number(c.tower), floor = Number(c.floor);
+        if (c.tower == null || quizJoin([tower, floor]) == null) fail("정답은 A 또는 B 타워와 1~99층으로 적어 주세요");
+        st.content.practice = { question: line(c.question, 60, "연습 질문"), tower, floor };
       } else fail("고칠 내용이 없는 미션이에요");
     } else if (name === "settings") {
       const s = a.settings || {}, num = (v, lo, hi, what) => { const n = Number(v); return intIn(n, lo, hi) ? n : fail(what + "은(는) " + lo + "~" + hi + "초로 적어 주세요"); };
@@ -1194,6 +1208,7 @@ Deno.serve(async (req) => {
   const shuffle = (list) => list.map((x) => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
   function botAnswer(G, no) {
     const st = G.state, R = cur(st), id = R.id, a = answerOf(G, st.round, no);
+    if (id === "quiz") { const [w, f] = quizSplit(R.truth); return { v: quizJoin([Math.random() < 0.6 ? w : 1 - w, Math.random() < 0.4 ? f : 1 + Math.floor(Math.random() * 30)]) }; }
     if (id === "hundred") return { v: Math.max(0, Math.min(R.n, Math.round(R.truth + (Math.random() - 0.5) * R.n * 0.5))) };
     if (id === "lava" || id === "cave") return { v: 1 + Math.floor(Math.random() * 5) };
     if (id === "island") return { v: shuffle([0, 0, 1, 2, 3, 3, 4, 5]).filter((x, i, l) => l.indexOf(x) === i).slice(0, 3) };
@@ -1240,7 +1255,7 @@ Deno.serve(async (req) => {
   }
 
   const ACTIONS = ["next", "prev", "skip", "timer", "captain", "answer", "hide", "redeal", "hint", "sign", "signs", "unlink", "plan", "content", "settings", "skills", "adjust", "adjust_delete", "restart", "bots"];
-  root.StarcrewEngine = { SIGNS, TRAITS, FX, SKILLS, skillOf, MISSIONS, PRACTICE, PACE, LAVA, PHASES, CASES, CONTENT, AWARD_NAMES, PROXY, ACTIONS, mission, signOf, parseSign, clueTexts, solveCase, caseAnswer, validAnswer, answerText, readAnswer,
+  root.StarcrewEngine = { SIGNS, TRAITS, FX, SKILLS, skillOf, MISSIONS, PRACTICE, TOWERS, quizSplit, quizJoin, PACE, LAVA, PHASES, CASES, CONTENT, AWARD_NAMES, PROXY, ACTIONS, mission, signOf, parseSign, clueTexts, solveCase, caseAnswer, validAnswer, answerText, readAnswer,
     introSec, voteSec, lavaLimit, groupsOf, neighbor, decide, settle, revealPlan, eligible, coList, options, useSkill, outings, active, inGame, teamNos, teamName, label, josa, capOf, answerOf, missionNow, waiting, played, practiceOf, totals, ranking, awards, awardList, newState, publicState, adminView, act, apply, makeBots, rehearse, resultTable, surveyOpen };
 })(globalThis);
 // ▲ starcrew-engine
